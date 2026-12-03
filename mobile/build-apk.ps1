@@ -8,9 +8,13 @@ $root = Split-Path -Parent $mobile
 $www = Join-Path $mobile 'www'
 if (-not (Test-Path $www)) { New-Item -ItemType Directory -Path $www | Out-Null }
 
-# 1) 同步最新游戏文件：首页＝双游戏合集菜单（App 专用入口），第1作改名保留，第2作整目录带入
-#    菜单源文件＝根目录 我的末日-合集入口-App.html（只有两个按钮，不含浏览器版的9个设计步骤链接）
-Copy-Item (Join-Path $root '我的末日-合集入口-App.html') (Join-Path $www 'index.html') -Force
+# 1) 同步最新游戏文件：首页＝Trae 新做的单文件 menu.html（两段式点击+封面+人声），第1作改名保留，第2作整目录带入
+#    menu.html 内部相对链接＝我的末日-方块人大战方块僵尸.html / 坦克大战/index.html，层级不能变
+Copy-Item (Join-Path $root 'menu.html') (Join-Path $www 'index.html') -Force
+$menuArtDst = Join-Path $www 'art\menu'
+if (Test-Path $menuArtDst) { Remove-Item $menuArtDst -Recurse -Force }
+New-Item -ItemType Directory -Path $menuArtDst -Force | Out-Null
+Copy-Item (Join-Path $root 'art\menu\*.png') $menuArtDst -Force
 Copy-Item (Join-Path $root '我的末日-方块人大战方块僵尸.html') (Join-Path $www '我的末日-方块人大战方块僵尸.html') -Force
 $tankSrc = Join-Path $root '坦克大战'
 $tankDst = Join-Path $www '坦克大战'

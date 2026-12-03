@@ -21,6 +21,10 @@ VOICE_MAIN = 'Ryan'
 VOICE_MENU = 'Andre'
 VOICE_HERO = 'longhuohuo_v3.1'
 MENU_KEYS = {'mymd', 'tagline', 'char_thin', 'char_fat'}
+TANK_KEYS = {'tk_start', 'tk_lose', 'tk_base', 'tk_care', 'tk_heart', 'tk_life', 'tk_star', 'tk_shield',
+             'tk_shovel', 'tk_freeze', 'tk_grenade', 'tk_unlock', 'tk_buy', 'tk_equip', 'tk_locked',
+             'tk_poor', 'tk_win', 'tk_cur', 'tk_coin', 'tk_guan'}
+EXPECTED_KEYS = 133 + len(TANK_KEYS)
 MODEL = 'qwen3-tts-flash'
 MODEL_HERO = 'qwen-audio-3.1-tts-flash'
 # 报幕/旁白保持 Ryan：地图名、僵尸图鉴按前缀整族排除，衣服与语音测试单独列
@@ -46,6 +50,11 @@ EMO_MAP = {
     **{k: 'tense' for k in ('coming', 'zhugong', 'rage1', 'rage2', 'unite', 'unite3',
                             'warn_furnace', 'warn_hammer', 'warn_drag', 'warn_piston',
                             'warn_drill', 'warn_hangar', 'warn_overlord')},
+    # 坦克大战：开打/升级/全灭欢呼，挨打/失败低沉，还没解锁/钱不够心疼，数字量词报数式
+    **{k: 'cheer' for k in ('tk_start', 'tk_win', 'tk_star', 'tk_grenade', 'tk_unlock', 'tk_buy', 'tk_coin')},
+    **{k: 'bright' for k in ('tk_equip', 'tk_cur', 'tk_life', 'tk_shield', 'tk_shovel', 'tk_freeze')},
+    **{k: 'snap' for k in ('tk_guan', 'tk_heart')},
+    'tk_lose': 'low', 'tk_base': 'low', 'tk_poor': 'low', 'tk_locked': 'low', 'tk_care': 'tense',
     'over': 'low',
 }
 TAIL_SEC, HEAD_SEC = 0.12, 0.05
@@ -62,8 +71,15 @@ def load_lines():
         raise RuntimeError('gen-audio.ps1 里没找到 $lines 键表')
     pairs = re.findall(r"'([^']+)'\s*=\s*'([^']*)'", m.group(1))
     lines = dict(pairs)
-    if len(lines) != 133:
-        raise RuntimeError(f'键表数量异常：{len(lines)}（应为 133）')
+    # 坦克大战台词独立成表 $linesTank，键名带 tk_ 前缀；并进来后键名不冲突
+    m2 = re.search(r"\$linesTank\s*=\s*\[ordered\]@\{(.*?)\n\}", text, re.S)
+    if m2:
+        for k, v in re.findall(r"'([^']+)'\s*=\s*'([^']*)'", m2.group(1)):
+            if k in lines:
+                raise RuntimeError(f'坦克台词键与主表重名：{k}')
+            lines[k] = v
+    if len(lines) != EXPECTED_KEYS:
+        raise RuntimeError(f'键表数量异常：{len(lines)}（应为 {EXPECTED_KEYS}）')
     return lines
 
 

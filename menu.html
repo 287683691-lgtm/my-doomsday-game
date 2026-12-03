@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#efe0bd">
+<title>我的末日 · 小游戏合集</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --ink:#232a36; --ink-soft:rgba(35,42,54,.95);
+    --cream:#f7e8c8; --paper:#fff7e3; --paper2:#f2e0bb;
+    --g1:#7cb342; --g1d:#558b2f;
+    --g2:#f08a3c; --g2d:#c25e13;
+    --gold:#ffd75e; --gold-d:#c9971c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Heiti SC",system-ui,sans-serif;
+    color:var(--ink);background-color:#efe0bd;
+    background-image:
+      radial-gradient(circle at 32px 32px, rgba(35,42,54,.05) 13px, transparent 14px),
+      linear-gradient(rgba(35,42,54,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(35,42,54,.045) 1px, transparent 1px);
+    background-size:64px 64px,64px 64px,64px 64px;
+    display:flex;flex-direction:column;
+    padding:calc(22px + env(safe-area-inset-top)) calc(34px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(34px + env(safe-area-inset-left));
+  }
+  header{display:flex;align-items:center;justify-content:space-between;gap:20px;flex:none}
+  .brand h1,.brand p,.wallet{cursor:pointer;transition:transform .08s ease}
+  .brand h1:active,.brand p:active{transform:scale(.97)}
+  .brand h1{
+    font-family:"Arial Black","Microsoft YaHei",sans-serif;font-weight:900;
+    font-size:clamp(34px,5.4vw,74px);line-height:1;letter-spacing:.05em;
+    text-shadow:4px 4px 0 var(--gold),4px 4px 0 1px var(--ink);
+  }
+  .brand p{margin-top:10px;font-size:clamp(12px,1.7vw,21px);color:#6b5a44;letter-spacing:.06em;font-weight:700}
+  .wallet{
+    flex:none;display:flex;align-items:center;gap:12px;
+    background:var(--gold);border:4px solid var(--ink);border-radius:18px;
+    box-shadow:0 6px 0 rgba(35,42,54,.95);
+    padding:10px 20px 10px 14px;min-width:190px;
+  }
+  .wallet:active{transform:translateY(3px)}
+  .coin{
+    width:clamp(34px,3vw,48px);aspect-ratio:1;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#fff6bf 0 18%,#ffd75e 46%,#e0a51c 100%);
+    border:3px solid var(--ink);box-shadow:inset 0 0 0 4px rgba(255,255,255,.35);
+    position:relative;flex:none;
+  }
+  .coin::after{content:"";position:absolute;inset:31%;border:3px solid rgba(160,110,10,.55);border-radius:50%}
+  .wallet em{display:block;font-style:normal;font-size:clamp(10px,1.05vw,13px);font-weight:800;letter-spacing:.12em;color:#7a5a10}
+  .wallet strong{display:block;font-size:clamp(22px,2.7vw,38px);line-height:1.05;font-family:"Arial Black","Microsoft YaHei",sans-serif;color:#3a2a00}
+
+  main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2.2vw,30px);margin-top:clamp(12px,2.2vh,24px)}
+  .card{
+    position:relative;display:flex;flex-direction:column;min-height:88px;
+    border:4px solid var(--ink);border-radius:24px;
+    box-shadow:0 10px 0 var(--ink-soft);
+    text-decoration:none;color:var(--ink);overflow:hidden;
+    background:var(--c);touch-action:manipulation;
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .card:active{transform:translateY(7px);box-shadow:0 3px 0 var(--ink-soft)}
+  /* 第一次点只报名，卡片亮金边、按钮改成「再点一次」，第二次点才进游戏 */
+  .card.armed{border-color:var(--gold);box-shadow:0 10px 0 var(--gold-d),0 0 0 6px rgba(255,215,94,.42);
+    animation:armedPulse .9s ease-in-out infinite}
+  .card.armed .go{background:#3d7bd9;box-shadow:0 4px 0 #25518f}
+  .card.dim{opacity:.5}
+  @keyframes armedPulse{50%{transform:scale(1.012)}}
+  .card:focus-visible{outline:4px solid #3d7bd9;outline-offset:3px}
+  .card.g1{--c:var(--g1);--cd:var(--g1d)}
+  .card.g2{--c:var(--g2);--cd:var(--g2d)}
+  .studs{
+    flex:none;height:clamp(14px,2.4vh,28px);
+    background-image:radial-gradient(circle at 50% 46%,rgba(255,255,255,.55) 34%,rgba(35,42,54,.18) 36% 48%,transparent 50%);
+    background-size:clamp(34px,3.6vw,52px) 100%;background-repeat:repeat-x;
+  }
+  .cover{
+    flex:1;min-height:0;margin:0 clamp(8px,1.1vw,16px) clamp(8px,1.2vh,16px);
+    border:4px solid var(--ink);border-radius:16px;overflow:hidden;background:#1c2430;
+  }
+  .cover img{display:block;width:100%;height:100%;object-fit:cover}
+  .info{
+    flex:none;background:var(--paper);border-top:4px solid var(--ink);
+    padding:clamp(8px,1.5vh,16px) clamp(12px,1.4vw,20px) clamp(10px,1.8vh,18px);
+  }
+  .info h2{font-size:clamp(17px,2.1vw,32px);line-height:1.15;letter-spacing:.02em;font-weight:900}
+  .info .line{margin-top:clamp(3px,.7vh,8px);font-size:clamp(11px,1.25vw,18px);color:#6b5a44;font-weight:700}
+  .info .foot{margin-top:clamp(6px,1.2vh,14px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .prog{
+    display:inline-block;background:var(--paper2);border:3px solid var(--ink);border-radius:999px;
+    padding:clamp(2px,.5vh,6px) clamp(9px,.9vw,14px);
+    font-size:clamp(10px,1.1vw,15px);font-weight:900;color:#4a3a1e;white-space:nowrap;
+  }
+  .go{
+    flex:none;background:var(--cd);color:#fff;border:3px solid var(--ink);border-radius:999px;
+    padding:clamp(2px,.5vh,6px) clamp(10px,1vw,16px);
+    font-size:clamp(10px,1.15vw,16px);font-weight:900;letter-spacing:.06em;
+    box-shadow:0 4px 0 rgba(35,42,54,.85);
+  }
+  @media (max-height:520px){
+    body{padding:8px calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left))}
+    header{gap:12px}
+    .brand h1{font-size:30px;text-shadow:2px 2px 0 var(--gold),2px 2px 0 1px var(--ink)}
+    .brand p{margin-top:3px;font-size:10px;letter-spacing:.02em}
+    .wallet{padding:5px 12px 5px 8px;min-width:130px;gap:8px;border-width:3px;border-radius:12px;box-shadow:0 4px 0 rgba(35,42,54,.95)}
+    .wallet strong{font-size:20px}
+    main{gap:10px;margin-top:8px}
+    .card{border-width:3px;border-radius:14px;box-shadow:0 6px 0 var(--ink-soft)}
+    .cover{margin:0 6px 6px;border-width:3px;border-radius:9px}
+    .info{border-top-width:3px;padding:5px 9px 7px}
+    .info h2{font-size:16px}
+    .info .line{margin-top:1px;font-size:10px}
+    .info .foot{margin-top:4px}
+    .prog,.go{font-size:9px;border-width:2px;padding:1px 7px}
+  }
+  @media (max-width:680px){
+    .brand p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>我的末日</h1>
+      <p>爸爸和嵇焕宸一起设计的小游戏</p>
+    </div>
+    <div class="wallet" aria-label="共用金币">
+      <span class="coin" aria-hidden="true"></span>
+      <div><em>共用金币</em><strong id="coin">0</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <a class="card g1" href="我的末日-方块人大战方块僵尸.html" data-voice="menu_zombie" data-name="方块人大战方块僵尸" aria-label="方块人大战方块僵尸，点一次听名字，再点一次进入">
+      <div class="studs" aria-hidden="true"></div>
+      <div class="cover"><img src="art/menu/cover_zombie.png" alt="方块小战士端着枪守在萝卜地前，三只方块僵尸扑过来"></div>
+      <div class="info">
+        <h2>方块人大战方块僵尸</h2>
+        <div class="line">打僵尸，守住萝卜地</div>
+        <div class="foot">
+          <span class="prog" id="p1">第 1 / 15 关</span>
+          <span class="go">开始 ▶</span>
+        </div>
+      </div>
+    </a>
+
+    <a class="card g2" href="坦克大战/index.html" data-voice="menu_tank" data-name="坦克大战" aria-label="坦克大战，点一次听名字，再点一次进入">
+      <div class="studs" aria-hidden="true"></div>
+      <div class="cover"><img src="art/menu/cover_tank.png" alt="方块小战士开着坦克，向扑过来的僵尸开炮"></div>
+      <div class="info">
+        <h2>坦克大战</h2>
+        <div class="line">开坦克，守住我们的家</div>
+        <div class="foot">
+          <span class="prog">每局从第 1 关开始</span>
+          <span class="go">开始 ▶</span>
+        </div>
+      </div>
+    </a>
+  </main>
+
+<script>
+(function(){
+  var TOTAL=15;
+  function num(k,d){try{var v=parseInt(localStorage.getItem(k),10);return isFinite(v)?v:d}catch(e){return d}}
+  function paint(){
+    var c=Math.max(0,num('moday_coin',0));
+    document.getElementById('coin').textContent=c;
+    var m=Math.max(1,Math.min(TOTAL,num('moday_map',1)));
+    document.getElementById('p1').textContent='第 '+m+' / '+TOTAL+' 关';
+  }
+  paint();
+  window.addEventListener('pageshow',paint);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)paint();});
+
+  /* ---------- 声音：直接播 voice/ 里预生成的配音（和两个游戏同一套音色） ---------- */
+  /* 和两个游戏共用同一个静音开关 moday_snd（游戏里关掉声音，首页也跟着静音） */
+  function sndOn(){try{return localStorage.getItem('moday_snd')!=='0'}catch(e){return true}}
+  var pool={};
+  function clip(key){
+    var a=pool[key];
+    if(!a){
+      a=new Audio('voice/'+key+'.wav');
+      a.preload='auto';
+      pool[key]=a;
+    }
+    try{a.pause();a.currentTime=0}catch(e){}
+    return a;
+  }
+  var seq=0;
+  function stopAll(){
+    seq++;
+    for(var k in pool){try{pool[k].pause();pool[k].currentTime=0}catch(e){}}
+  }
+  /* 只有配音文件缺失时才退回系统 TTS，正常播放走 wav */
+  function sayFallback(text){
+    if(!sndOn())return;
+    try{
+      if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(text);
+      u.lang='zh-CN';u.rate=0.95;u.pitch=1.2;u.volume=1;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+  /* 按顺序连播多个片段（第/数字/关 这类句子就是拼出来的） */
+  function play(keys,fallbackText){
+    if(!sndOn())return;
+    stopAll();
+    var my=seq,failed=false;
+    (function next(i){
+      if(my!==seq||i>=keys.length)return;
+      var a=clip(keys[i]);
+      a.onended=function(){if(my===seq)next(i+1)};
+      a.onerror=function(){
+        if(i===0&&!failed){failed=true;if(fallbackText)sayFallback(fallbackText)}
+        if(my===seq)next(i+1);
+      };
+      try{
+        var p=a.play();
+        if(p&&p.catch)p.catch(function(){
+          if(i===0&&!failed){failed=true;if(fallbackText)sayFallback(fallbackText)}
+        });
+      }catch(e){
+        if(i===0&&!failed){failed=true;if(fallbackText)sayFallback(fallbackText)}
+      }
+    })(0);
+  }
+  function digitKeys(n){
+    return String(Math.max(0,Math.floor(n))).split('').map(function(d){return 'n'+d});
+  }
+
+  var brand=document.querySelector('.brand');
+  brand.querySelector('h1').addEventListener('click',function(){
+    play(['mymd'],'我的末日');
+  });
+  brand.querySelector('p').addEventListener('click',function(){
+    play(['menu_tagline'],'爸爸和嵇焕宸一起设计的小游戏');
+  });
+  document.querySelector('.wallet').addEventListener('click',function(){
+    var c=Math.max(0,num('moday_coin',0));
+    play(['s_coin','menu_coin'].concat(digitKeys(c)),'共用金币，'+c+'个');
+  });
+  var cards=Array.prototype.slice.call(document.querySelectorAll('.card'));
+  var armed=null,armTimer=null;
+  function disarm(){
+    if(armTimer){clearTimeout(armTimer);armTimer=null}
+    if(armed){
+      armed.classList.remove('armed');
+      armed.removeAttribute('aria-current');
+      var g=armed.querySelector('.go');
+      if(g)g.textContent='开始 ▶';
+    }
+    armed=null;
+    cards.forEach(function(c){c.classList.remove('dim')});
+  }
+  function arm(card){
+    disarm();
+    armed=card;
+    card.classList.add('armed');
+    card.setAttribute('aria-current','true');
+    card.querySelector('.go').textContent='再点一次 ▶';
+    cards.forEach(function(c){if(c!==card)c.classList.add('dim')});
+    /* 先读游戏名，再读「再点一次」，听完还留在首页等确认 */
+    play([card.getAttribute('data-voice'),'menu_confirm'],
+         card.getAttribute('data-name')+'。再点一次，就进去啦');
+    /* 10 秒才自动取消：配音约 3.8 秒，孩子听完还要想一下才点第二次 */
+    armTimer=setTimeout(disarm,10000);
+  }
+  cards.forEach(function(card){
+    card.addEventListener('click',function(e){
+      if(armed===card)return;      // 第二次点：不拦截，正常进游戏
+      e.preventDefault();          // 第一次点：只报名＋等确认
+      arm(card);
+    });
+    card.addEventListener('pointerdown',function(e){
+      if(armed===card&&e.button<=0)play(['s_click']);   // 第二次点的按键反馈
+    });
+    card.addEventListener('keydown',function(e){
+      if(e.key===' '){e.preventDefault();card.click();}
+    });
+  });
+  /* 点到别处（标题、金币等）就取消等待，避免过一会儿误进游戏 */
+  document.addEventListener('click',function(e){
+    if(!e.target.closest||!e.target.closest('.card'))disarm();
+  },true);
+  window.addEventListener('pageshow',disarm);
+})();
+</script>
+</body>
+</html>

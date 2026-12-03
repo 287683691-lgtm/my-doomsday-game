@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -211,6 +211,7 @@ function newGame(stage){
     drag:null, msg:'', msgT:0};
   G.player.inv=2;
   if(shopEl)shopEl.style.display='none';   // codex二审：重开新局必须关商店，否则新局被暂停卡死
+  speak(['tk_start','di'].concat(numKeys(stage),['guan']));
 }
 function mkTank(x,y,isP,kind){
   return {x,y,w:TILE-6,isP,kind,dir:isP?0:2,spd:isP?CFG.playerSpd:CFG.enemySpd[kind],
@@ -330,15 +331,15 @@ function dropItem(x,y){
 function pickupItem(it){
   it.alive=false;
   switch(it.k){
-    case 'star':G.starTier=Math.min(2,G.starTier+1);say('火力升级！');break;
-    case 'helmet':G.shield=5;say('钢盔护体！');break;
-    case 'shovel':G.shovel=10;fortifyBase(true);say('基地加固！');break;
-    case 'grenade':for(const e of G.enemies)if(e.alive&&e.inv<=0){e.alive=false;G.killed++;addFx(e.x+e.w/2,e.y+e.w/2,'boom');}say('全灭！');break;
-    case 'timer':G.freeze=5;say('时间停止！');break;
-    case 'life':G.hearts=Math.min(5,G.hearts+1);say('加一颗心！');break;
+    case 'star':G.starTier=Math.min(2,G.starTier+1);say('火力升级！',['tk_star']);break;
+    case 'helmet':G.shield=5;say('钢盔护体！',['tk_shield']);break;
+    case 'shovel':G.shovel=10;fortifyBase(true);say('基地加固！',['tk_shovel']);break;
+    case 'grenade':for(const e of G.enemies)if(e.alive&&e.inv<=0){e.alive=false;G.killed++;addFx(e.x+e.w/2,e.y+e.w/2,'boom');}say('全灭！',['tk_grenade']);break;
+    case 'timer':G.freeze=5;say('时间停止！',['tk_freeze']);break;
+    case 'life':G.hearts=Math.min(5,G.hearts+1);say('加一颗心！',['tk_life']);break;
     case 'crate':{const locked=TWEAPONS.filter(w=>w.price>0&&loadOwn().sw.indexOf(w.id)<0);
-      if(locked.length){const w=locked[Math.floor(Math.random()*locked.length)];unlockWeapon(w.id);say('武器库解锁：'+w.name+'！');renderShop();}
-      else {G.coins+=20;saveCoins();say('+20 金币');}break;}
+      if(locked.length){const w=locked[Math.floor(Math.random()*locked.length)];unlockWeapon(w.id);say('武器库解锁：'+w.name+'！',['tk_unlock','w_'+w.id]);renderShop();}
+      else {G.coins+=20;saveCoins();say('+20 金币',concat(numKeys(20),['tk_coin']));}break;}
   }
 }
 let BASE_RING=null;   // 进关时记下基地环原样，铁锹到期恢复原tile（codex二审：别把冰/树关硬写成砖）
@@ -349,7 +350,31 @@ function fortifyBase(on){
     MAP[r][c].t='S';MAP[r][c].q=[1,1,1,1];}return;}
   if(BASE_RING)for(const o of BASE_RING){MAP[o.r][o.c].t=o.t;MAP[o.r][o.c].q=o.q.slice();}
 }
-function say(s){G.msg=s;G.msgT=2;}
+function say(s,keys){G.msg=s;G.msgT=2;if(keys)speak(keys);}
+/* ---------- 人声：照第1作 say/clip 的做法——一句一条 wav，前一条 ended 再播下一条，不重叠。
+   moday_snd='0' 静音（与第1作共用，只读）；wav 缺失/加载失败回退系统 TTS。 ---------- */
+/* TKV 台词表与 mobile\gen-audio.ps1 的 $linesTank 一一对应（改文案两处同步改），
+   配音由 gen-voice-qwen.py 用同一张表生成 voice\tk_*.wav */
+const TKV={
+  start:'坦克大战，保护我们的家！', lose:'失败了，再来一次！', base:'基地挨了一下！',
+  care:'小心！', heart:'颗心', life:'加一颗心！', star:'火力升级！',
+  shield:'钢盔护体！', shovel:'基地加固！', freeze:'时间停止！', grenade:'全灭！',
+  unlock:'武器库解锁！', buy:'买下！', equip:'换上！', locked:'还没解锁哦', poor:'金币还不够哦',
+  win:'打赢啦！下一关', cur:'当前武器', coin:'金币！', guan:'关'
+};
+let sndOn=lsGet('moday_snd','1')!=='0';
+let vq=[],vPlaying=false;
+function numKeys(n){if(n<0||n>99)return [];if(n<=10||n%10===0)return ['n'+n];
+  return ['n'+(Math.floor(n/10)*10),'n'+(n%10)];}
+function speak(keys){if(!sndOn||typeof Audio==='undefined'||!keys||!keys.length)return;vq.push.apply(vq,keys);pumpVoice();}
+function pumpVoice(){if(vPlaying||!vq.length)return;vPlaying=true;
+  const k=vq.shift();const a=new Audio('voice/'+k+'.wav');
+  a.onended=()=>{vPlaying=false;pumpVoice();};
+  a.onerror=()=>{vPlaying=false;ttsFallback(k);pumpVoice();};
+  const p=a.play();if(p&&p.catch)p.catch(()=>{vPlaying=false;pumpVoice();});}
+function ttsFallback(k){try{if(typeof speechSynthesis==='undefined')return;
+  const u=new SpeechSynthesisUtterance((k.indexOf('tk_')===0&&TKV[k.slice(3)])||'');if(!u.text)return;
+  u.lang='zh-CN';speechSynthesis.speak(u);}catch(e){}}
 
 /* ---------------- 4.5 武器库（买+装备，共用第1作钱包/存档） ---------------- */
 const shopEl=document.getElementById('shop'),shopList=document.getElementById('shopList');
@@ -362,15 +387,15 @@ function renderShop(){
     const owned=w.price===0||own.sw.indexOf(w.id)>=0;
     const on=G.weapon===w.id;
     let btn;
-    if(on)btn='<button disabled class="on">使用中</button>';
+    if(on)btn='<button data-act="cur" data-id="'+w.id+'" class="on">当前武器</button>';
     else if(owned)btn='<button data-act="equip" data-id="'+w.id+'">装备</button>';
-    else btn='<button data-act="buy" data-id="'+w.id+'"'+(G.coins<w.price?' disabled':'')+'>'+w.price+'金 买</button>';
+    else btn='<button data-act="buy" data-id="'+w.id+'"'+(G.coins<w.price?' disabled':'')+'>'+w.price+'金解锁</button>';
     h+='<div class="srow"><span>'+w.name+(owned?'':' 🔒')+'</span>'+btn+'</div>';
   }
   shopList.innerHTML=h;
 }
 document.getElementById('shopBtn').addEventListener('click',()=>{
-  shopEl.style.display=shopOpen()?'none':'block';renderShop();});
+  shopEl.style.display=shopOpen()?'none':'block';renderShop();if(shopOpen())speak(sndOn?['welcome']:[]);});
 document.getElementById('shopClose').addEventListener('click',()=>{shopEl.style.display='none';});
 function shopAct(act,id){
   if(!TWEAPONS.some(w=>w.id===id))return false;   // codex二审：坏id不许回退成免费枪再装备
@@ -378,11 +403,12 @@ function shopAct(act,id){
   if(act==='buy'){
     if(w.price===0||owned)return false;           // 已拥有不重复扣费
     G.coins=loadCoins();                          // 买前重读钱包，多标签不吞币
-    if(G.coins<w.price)return false;
-    G.coins-=w.price;saveCoins();unlockWeapon(id);say('买下 '+w.name+'！');
+    if(G.coins<w.price){speak(['tk_poor']);return false;}
+    G.coins-=w.price;saveCoins();unlockWeapon(id);say('买下 '+w.name+'！',['tk_buy','w_'+id]);
   } else {
-    if(w.price>0&&!owned)return false;            // 没买/没捡的不许装备
-    G.weapon=id;lsSet('moday_cur_tank',id);say('换上 '+w.name+'！');
+    if(act==='cur'){speak(['tk_cur','w_'+id]);return false;}   // 点"当前武器"＝只报一下是谁，切枪时不打断
+    if(w.price>0&&!owned){speak(['tk_locked','w_'+id]);return false;}   // 没买/没捡的不许装备
+    G.weapon=id;lsSet('moday_cur_tank',id);say('换上 '+w.name+'！',['tk_equip','w_'+id]);
   }
   renderShop();return true;
 }
@@ -392,7 +418,8 @@ addEventListener('storage',e=>{   // 别的标签页改了钱包/存档→这边
   if(e.key==='moday_own')renderShop();
 });
 shopList.addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b||b.disabled)return;
+  const b=ev.target.closest('button');if(!b)return;
+  if(b.disabled){speak([b.dataset.act==='buy'?'tk_poor':'tk_locked','w_'+b.dataset.id]);return;}
   shopAct(b.dataset.act,b.dataset.id);
 });
 
@@ -511,7 +538,7 @@ function update(dt){
   G.fx=G.fx.filter(f=>f.t<0.5);
   for(const f of G.floats){f.t+=dt;f.y-=30*dt;}
   G.floats=G.floats.filter(f=>f.t<1);
-  if(G.killed>=G.total&&G.enemies.every(e=>!e.alive)){G.state='win';}
+  if(G.killed>=G.total&&G.enemies.every(e=>!e.alive)){G.state='win';speak(['tk_win','di'].concat(numKeys(G.stage+1),['guan']));}
 }
 /* 两线段最近距离（codex#14：相向高速弹用扫掠判撞，不靠帧末两点距离） */
 function segSegDist(ax,ay,bx,by,cx,cy,dx,dy){
@@ -580,7 +607,7 @@ function explode(x,y){addFx(x,y,'boom');
   for(const e of G.enemies)if(e.alive&&e.inv<=0&&Math.hypot(e.x+e.w/2-x,e.y+e.w/2-y)<80)damageEnemy(e,2);}
 function hitPlayer(){
   G.hearts--;addFx(G.player.x+G.player.w/2,G.player.y+G.player.w/2,'boom');
-  if(G.hearts<=0){G.state='lose';return;}
+  if(G.hearts<=0){G.state='lose';speak(['tk_lose']);return;}
   // codex#12：重生点被占就换旁边空位，不重生在敌人身上
   const spots=[[4,12],[3,12],[5,12],[2,12],[8,12],[4,11]];
   let placed=false;
@@ -588,12 +615,12 @@ function hitPlayer(){
     if(!tankBlocked(G.player,nx,ny)){G.player.x=nx;G.player.y=ny;placed=true;break;}}
   if(!placed){G.player.x=FX+4*TILE+3;G.player.y=FY+12*TILE+3;}
   G.player.dir=0;G.player.inv=2;G.starTier=0;
-  say('小心！还剩 '+G.hearts+' 颗心');
+  say('小心！还剩 '+G.hearts+' 颗心',['tk_care'].concat(numKeys(G.hearts),['tk_heart']));
 }
 function hitBase(){
   G.hearts--;addFx(FX+6*TILE+TILE/2,FY+12*TILE+TILE/2,'boom');
-  if(G.hearts<=0){G.baseDead=true;G.state='lose';return;}
-  say('基地挨了一下！还剩 '+G.hearts+' 颗心');
+  if(G.hearts<=0){G.baseDead=true;G.state='lose';speak(['tk_lose']);return;}
+  say('基地挨了一下！还剩 '+G.hearts+' 颗心',['tk_base'].concat(numKeys(G.hearts),['tk_heart']));
 }
 
 /* ---------------- 8 RENDER ---------------- */

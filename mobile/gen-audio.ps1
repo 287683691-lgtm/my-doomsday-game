@@ -1,4 +1,4 @@
-﻿﻿# gen-audio.ps1：预生成 APK 内置语音＋音效（voice/*.wav）
+﻿# gen-audio.ps1：预生成 APK 内置语音＋音效（voice/*.wav）
 # 台词用阿里云百炼 qwen3-tts-flash 大模型配音（同目录 gen-voice-qwen.py，密钥在项目根 .env）；
 # 音效按游戏里 tone()/noise() 的同一套参数用数学渲染；BGM 用同目录 bgm_master.wav（CC0 素材叠加的氛围版）直接复制。
 # 改台词后重跑本脚本，再跑 build-apk.ps1 即可。
@@ -130,6 +130,31 @@ $lines = [ordered]@{
   'n10' = '十'; 'n20' = '二十'; 'n30' = '三十'
   'n40' = '四十'; 'n50' = '五十'; 'n60' = '六十'; 'n70' = '七十'; 'n80' = '八十'; 'n90' = '九十'
 }
+# ---------- 坦克大战（坦克大战\index.html 的 TKV 表照抄到这里；整条链同音色龙火火） ----------
+$linesTank = [ordered]@{
+  'tk_start'  = '坦克大战，保护我们的家！'
+  'tk_lose'   = '失败了，再来一次！'
+  'tk_base'   = '基地挨了一下！'
+  'tk_care'   = '小心！'
+  'tk_heart'  = '颗心'
+  'tk_life'   = '加一颗心！'
+  'tk_star'   = '火力升级！'
+  'tk_shield' = '钢盔护体！'
+  'tk_shovel' = '基地加固！'
+  'tk_freeze' = '时间停止！'
+  'tk_grenade'= '全灭！'
+  'tk_unlock' = '武器库解锁！'
+  'tk_buy'    = '买下！'
+  'tk_equip'  = '换上！'
+  'tk_locked' = '还没解锁哦'
+  'tk_poor'   = '金币还不够哦'
+  'tk_win'    = '打赢啦！下一关'
+  'tk_cur'    = '当前武器'
+  'tk_coin'   = '金币！'
+  'tk_guan'   = '关'
+}
+# 坦克句并入同一张表（键名唯一，语音同 gen-voice-qwen.py 的龙火火链路）
+foreach ($k in $linesTank.Keys) { $lines[$k] = $linesTank[$k] }
 # 台词合成＋头尾静音裁剪统一在 gen-voice-qwen.py 里做（裁剪参数沿用旧 Trim-WavSilence：尾留 0.12s、头留 0.05s。
 # 台词按 clip 连播，playClip 靠 ended 事件接续，头尾静音累加就是「第……2……关」之间明显的停顿，必须裁）。
 # 音效是整段数学渲染的，BGM 是成品素材，节奏本身都是准的，都不裁剪、不受影响。
