@@ -30,8 +30,13 @@ if (Test-Path (Join-Path $root 'voice')) {
 $junction = 'D:\AndroidTools\mydoomsday-mobile'
 if (Test-Path $junction) {
     # codex#19：junction 必须仍指向当前工程，否则会从旧目录构建出旧包
+    # PS5.1 的 Remove-Item 删 junction 会抛 NullReferenceException，改用 rmdir（只删链接不删目标）
     $tgt = (Get-Item $junction).Target
-    if ($tgt -ne $mobile) { Remove-Item $junction -Force; New-Item -ItemType Junction -Path $junction -Target $mobile | Out-Null }
+    $norm = { param($p) if ($p) { $p.TrimEnd('\') } else { '' } }
+    if ((& $norm $tgt) -ne (& $norm $mobile)) {
+        cmd /c rmdir "$junction"
+        New-Item -ItemType Junction -Path $junction -Target $mobile | Out-Null
+    }
 } else {
     New-Item -ItemType Junction -Path $junction -Target $mobile | Out-Null
 }
