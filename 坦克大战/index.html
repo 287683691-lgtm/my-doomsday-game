@@ -6,13 +6,33 @@
 <title>我的末日 · 坦克大战（框架版）</title>
 <style>
   html,body{margin:0;padding:0;height:100%;background:#101418;overflow:hidden;
-    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;}
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  #cv{touch-action:none;}
   #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;}
   canvas{display:block;background:#000;image-rendering:pixelated;}
+  #shopBtn{position:fixed;right:10px;top:80px;z-index:15;padding:10px 16px;border-radius:16px;
+    background:rgba(20,16,15,.82);color:#9fd08a;font:700 16px/1 'PingFang SC','Microsoft YaHei',sans-serif;
+    border:1px solid rgba(159,208,138,.5);cursor:pointer;}
+  #shop{position:fixed;right:6px;top:124px;z-index:16;width:270px;touch-action:pan-y;
+    max-height:calc(100vh - 134px - env(safe-area-inset-bottom));overflow:auto;
+    background:rgba(16,20,24,.95);border:1px solid rgba(159,208,138,.5);border-radius:14px;padding:12px;
+    color:#fff;font:15px/1.5 'PingFang SC','Microsoft YaHei',sans-serif;}
+  #shopHead{display:flex;justify-content:space-between;align-items:center;font-weight:700;color:#ffd75e;margin-bottom:8px;}
+  #shopClose{cursor:pointer;color:#fff;padding:2px 8px;}
+  .srow{display:flex;justify-content:space-between;align-items:center;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.12);}
+  .srow button{padding:7px 12px;border-radius:10px;border:none;background:#4a7c3f;color:#fff;font:700 14px/1 inherit;cursor:pointer;}
+  .srow button:disabled{background:#3a4148;color:#8b929c;}
+  .srow .on{color:#9fd08a;}
 </style>
 </head>
 <body>
 <div id="wrap"><canvas id="cv" width="1370" height="920"></canvas></div>
+<a id="btnHome" href="../index.html" style="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;padding:9px 15px;border-radius:16px;background:rgba(20,16,15,.78);color:#ffd54f;font:700 15px/1 'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;border:1px solid rgba(255,213,79,.45);pointer-events:auto">⌂ 首页</a>
+<div id="shopBtn">🧰 武器库</div>
+<div id="shop" style="display:none">
+  <div id="shopHead"><span>武器库 · 金币 <span id="shopCoins">0</span></span><span id="shopClose">✕</span></div>
+  <div id="shopList"></div>
+</div>
 <script>
 'use strict';
 /* =========================================================================
@@ -38,8 +58,8 @@ const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const CFG={
   playerSpd:150, bulletSpd:460, enemySpd:[90,150,100,80],
   enemyHp:[1,1,1,4], enemyScore:[1,2,3,4],       // 普通/快速/速射/装甲
-  spawnDelayBase:190, spawnDelayPerStage:4,      // 帧；190-4*关
-  maxAlive:4, fireProb:1/32,
+  spawnDelayBase:3.2, spawnDelayPerStage:0.07,   // 秒；原190帧/60≈3.2s，逐关-0.07s（codex#9：统一按秒，120Hz不漂移）
+  maxAlive:4, fireProb:1/32,                     // 每1/60秒的概率，update里按dt折算
   hearts:3,                                      // 基地/玩家共用 3 颗心（孩子友好，非原版一击终局）
   enemiesPerLevel:s=>Math.min(20,10+2*(s-1)),    // 第1关10辆，逐关+2，封顶20
   dropEvery:4,                                   // 每第4辆是闪红光特殊车
@@ -99,6 +119,66 @@ const LEVELS=[
 ".B.B.BBB.B.B.",
 ".....BHB.....",
 ],
+[ // 第2关 水关：中间一片湖，绕着走
+".............",
+".B.B.....B.B.",
+".B.B.WWW.B.B.",
+".B...W.W...B.",
+".....W.W.....",
+".BB..WWW..BB.",
+"...B.....B...",
+".BB..WWW..BB.",
+".....W.W.....",
+".B...W.W...B.",
+".B.B.....B.B.",
+".B.B.BBB.B.B.",
+".....BHB.....",
+],
+[ // 第3关 冰树：冰面打滑加速、树林藏车
+".............",
+".T.T.I.I.T.T.",
+".T.T.I.I.T.T.",
+".....I.I.....",
+".BB..I.I..BB.",
+".BB..III..BB.",
+".............",
+".BB..III..BB.",
+".BB..I.I..BB.",
+".....I.I.....",
+".T.T.I.I.T.T.",
+".T.T.BBB.T.T.",
+".....BHB.....",
+],
+[ // 第4关 钢迷宫：铁墙打不穿，只能绕
+".............",
+".S.S.B.B.S.S.",
+".S.S.B.B.S.S.",
+".....B.B.....",
+".B.S.....S.B.",
+".B.S.SSS.S.B.",
+".....S.S.....",
+".B.S.....S.B.",
+".B...B.B...B.",
+".S.S.B.B.S.S.",
+".S.S.....S.S.",
+".....BBB.....",
+".....BHB.....",
+],
+[ // 第5关 混合：水冰树钢全上
+".............",
+".B.W.I.T.B.B.",
+".B.W.I.T.B.B.",
+".B...I...B.B.",
+".....I.T.....",
+".SS..I..SS.B.",
+"..T..I..T....",
+".SS..I..SS.B.",
+".....I.T.....",
+".B...I...B.B.",
+".B.W...T.B.B.",
+".B...BBB...B.",
+".....BHB.....",
+],
 ];
 let MAP=null;   // MAP[r][c]={t:'B',q:[1,1,1,1]} q=四小块存活
 function loadLevel(i){
@@ -108,6 +188,7 @@ function loadLevel(i){
     for(let c=0;c<COLS;c++){const ch=src[r][c];
       row.push({t:ch==='.'?'.':ch,q:[1,1,1,1]});}
     MAP.push(row);}
+  BASE_RING=[[11,5],[11,6],[11,7],[12,5],[12,7]].map(([r,c])=>({r,c,t:MAP[r][c].t,q:MAP[r][c].q.slice()}));
 }
 function cellAt(px,py){const c=Math.floor((px-FX)/TILE),r=Math.floor((py-FY)/TILE);
   if(c<0||c>=COLS||r<0||r>=ROWS)return null;return MAP[r][c];}
@@ -125,10 +206,11 @@ function newGame(stage){
     player:mkTank(FX+4*TILE+3,FY+12*TILE+3,true,0),
     enemies:[], bullets:[], items:[], fx:[], floats:[],
     spawned:0, killed:0, total:CFG.enemiesPerLevel(stage),
-    spawnTimer:60, spawnPoint:0, freeze:0, shovel:0,
+    spawnTimer:1, spawnPoint:0, freeze:0, shovel:0, baseDead:false,
     weapon:loadWeapon(), starTier:0, shield:0,
     drag:null, msg:'', msgT:0};
-  G.player.inv=120;
+  G.player.inv=2;
+  if(shopEl)shopEl.style.display='none';   // codex二审：重开新局必须关商店，否则新局被暂停卡死
 }
 function mkTank(x,y,isP,kind){
   return {x,y,w:TILE-6,isP,kind,dir:isP?0:2,spd:isP?CFG.playerSpd:CFG.enemySpd[kind],
@@ -138,7 +220,7 @@ function mkTank(x,y,isP,kind){
 function mkBullet(x,y,dir,owner,spd,dmg,opts){
   return {x,y,dir,owner,spd,dmg,alive:true,opts:opts||{}};
 }
-function addFx(x,y,kind){G.fx.push({x,y,kind,t:0});}
+function addFx(x,y,kind,dir){G.fx.push({x,y,kind,t:0,dir});}
 function addFloat(x,y,txt,col){G.floats.push({x,y,txt,col,t:0});}
 
 /* 金币 / 武器 存档：与第1游戏共用 moday_coin / moday_own */
@@ -146,7 +228,12 @@ function lsGet(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}cat
 function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
 function loadCoins(){return Math.max(0,parseInt(lsGet('moday_coin','0'),10)||0);}
 function saveCoins(){lsSet('moday_coin',String(G.coins));}
-function loadOwn(){try{const o=JSON.parse(lsGet('moday_own',''));return (o&&Array.isArray(o.sw))?o:{sw:[],oc:{},up:{}};}catch(e){return {sw:[],oc:{},up:{}};}}
+/* codex#6：保留存档里所有未知字段（第1作的 oc/up 等），绝不拿空默认值覆盖原档 */
+function loadOwn(){try{const o=JSON.parse(lsGet('moday_own',''));
+  if(Array.isArray(o))return {sw:o.slice(),oc:{},up:{}};
+  if(o&&typeof o==='object'){if(!Array.isArray(o.sw))o.sw=[];return o;}
+}catch(e){}
+  return {sw:[],oc:{},up:{}};}
 function saveOwn(o){lsSet('moday_own',JSON.stringify(o));}
 /* 坦克版武器表：沿用第1游戏 id/名字/价格，弹道参数适配坦克 */
 const TWEAPONS=[
@@ -179,15 +266,17 @@ function tankBlocked(t,nx,ny){
   for(const o of all){if(o===t||!o.alive)continue;if(rectHit(r,tankRect(o)))return true;}
   return false;
 }
-function snapAxis(t,axis){ // 转向时对齐到 1/4 格，保证能钻进砖缝
-  const g=TILE/4;
-  if(axis==='x')t.x=FX+Math.round((t.x-FX)/g)*g;
-  else t.y=FY+Math.round((t.y-FY)/g)*g;
+function snapAxis(t,axis){ // 转向时对齐到整格：坦克56<格62，对齐后单格宽的路必能过。
+  // 原先按1/4格(15.5px)对齐，路口错开几像素就"被格子挡住走不了"（焕宸爸爸真机反馈）。
+  if(axis==='x')t.x=FX+Math.round((t.x-FX-3)/TILE)*TILE+3;
+  else t.y=FY+Math.round((t.y-FY-3)/TILE)*TILE+3;
 }
 function moveTank(t,dir,dt){
   if(dir!==t.dir){const old=t.dir;t.dir=dir;
     if((old%2)!==(dir%2))snapAxis(t,dir%2===0?'x':'y');}
-  const d=DIRS[dir],step=t.spd*dt;
+  const d=DIRS[dir];
+  const cc=cellAt(t.x+t.w/2,t.y+t.w/2);
+  const step=t.spd*dt*(cc&&cc.t==='I'?1.25:1);   // 冰面打滑：快25%（第3/5关手感）
   const nx=t.x+d[0]*step,ny=t.y+d[1]*step;
   if(!tankBlocked(t,nx,ny)){t.x=nx;t.y=ny;return true;}
   // 贴墙滑动：尝试对齐后仍不行则停
@@ -196,7 +285,8 @@ function moveTank(t,dir,dt){
 function fireBullet(t){
   const w=t.isP?tweapon(G.weapon):null;
   const d=DIRS[t.dir];
-  const cx=t.x+t.w/2+d[0]*(t.w/2+4),cy=t.y+t.w/2+d[1]*(t.w/2+4);
+  // 子弹出生在本格内（-2 而非 +4）：贴墙时不会一出生就埋进墙格、看起来"发射不了"
+  const cx=t.x+t.w/2+d[0]*(t.w/2-2),cy=t.y+t.w/2+d[1]*(t.w/2-2);
   if(t.isP&&w.laser){doLaser(t);return;}
   const spd=t.isP?w.spd:300,dmg=t.isP?w.dmg:1;
   const n=t.isP&&w.pellets?w.pellets:1;
@@ -207,20 +297,23 @@ function fireBullet(t){
   }
 }
 function doLaser(t){
-  const d=DIRS[t.dir];let x=t.x+t.w/2,y=t.y+t.w/2;
-  addFx(x,y,'laser');
-  for(let i=0;i<40;i++){x+=d[0]*TILE/2;y+=d[1]*TILE/2;
+  const d=DIRS[t.dir];const sx=t.x+t.w/2,sy=t.y+t.w/2;let x=sx,y=sy,len=0;
+  const hitSet=new Set();   // codex#10：同一敌人只挨一次；出生无敌不吃激光；遇钢/基地停
+  for(let i=0;i<40;i++){x+=d[0]*TILE/2;y+=d[1]*TILE/2;len+=TILE/2;
     const cell=cellAt(x,y);
-    if(cell&&cell.t==='B'){breakBrick(cell,x,y);break;}
-    if(cell&&cell.t==='S'){break;}
-    for(const e of G.enemies){if(e.alive&&rectHit({x:x-8,y:y-8,w:16,h:16},tankRect(e)))damageEnemy(e,3);}
+    if(cell&&cell.t==='B'){if(!breakBrick(cell,x,y))continue;break;}   // codex二审：空象限穿过去，和子弹同规矩
+    if(cell&&(cell.t==='S'||cell.t==='H'))break;
+    for(const e of G.enemies){if(e.alive&&e.inv<=0&&!hitSet.has(e)&&rectHit({x:x-8,y:y-8,w:16,h:16},tankRect(e))){hitSet.add(e);damageEnemy(e,3);}}
   }
+  addFx(sx,sy,'laser',t.dir,len);   // 光束画到实际命中点，不穿墙
 }
 function breakBrick(cell,x,y){
   const lx=x-FX-Math.floor((x-FX)/TILE)*TILE,ly=y-FY-Math.floor((y-FY)/TILE)*TILE;
   const qi=(ly<TILE/2?0:2)+(lx<TILE/2?0:1);
-  if(cell.q[qi]){cell.q[qi]=0;addFx(x,y,'chip');}
+  let broke=false;
+  if(cell.q[qi]){cell.q[qi]=0;addFx(x,y,'chip');broke=true;}
   if(cell.q.every(v=>!v))cell.t='.';
+  return broke;
 }
 function damageEnemy(e,dmg){
   e.hp-=dmg;
@@ -232,43 +325,96 @@ function damageEnemy(e,dmg){
 function dropItem(x,y){
   const pool=['star','helmet','shovel','grenade','timer','life','crate'];
   const k=pool[Math.floor(Math.random()*pool.length)];
-  G.items.push({x:x-24,y:y-24,w:48,k,t:0,alive:true});
+  G.items.push({x:x-24,y:y-24,w:48,h:48,k,t:0,alive:true});   // h 必须有：rectHit 靠 h 判碰，漏了道具永远捡不到
 }
 function pickupItem(it){
   it.alive=false;
   switch(it.k){
     case 'star':G.starTier=Math.min(2,G.starTier+1);say('火力升级！');break;
-    case 'helmet':G.shield=300;say('钢盔护体！');break;
-    case 'shovel':G.shovel=600;fortifyBase(true);say('基地加固！');break;
-    case 'grenade':for(const e of G.enemies)if(e.alive){e.alive=false;G.killed++;addFx(e.x+e.w/2,e.y+e.w/2,'boom');}say('全灭！');break;
-    case 'timer':G.freeze=300;say('时间停止！');break;
+    case 'helmet':G.shield=5;say('钢盔护体！');break;
+    case 'shovel':G.shovel=10;fortifyBase(true);say('基地加固！');break;
+    case 'grenade':for(const e of G.enemies)if(e.alive&&e.inv<=0){e.alive=false;G.killed++;addFx(e.x+e.w/2,e.y+e.w/2,'boom');}say('全灭！');break;
+    case 'timer':G.freeze=5;say('时间停止！');break;
     case 'life':G.hearts=Math.min(5,G.hearts+1);say('加一颗心！');break;
     case 'crate':{const locked=TWEAPONS.filter(w=>w.price>0&&loadOwn().sw.indexOf(w.id)<0);
-      if(locked.length){const w=locked[Math.floor(Math.random()*locked.length)];unlockWeapon(w.id);say('武器库解锁：'+w.name+'！');}
+      if(locked.length){const w=locked[Math.floor(Math.random()*locked.length)];unlockWeapon(w.id);say('武器库解锁：'+w.name+'！');renderShop();}
       else {G.coins+=20;saveCoins();say('+20 金币');}break;}
   }
 }
+let BASE_RING=null;   // 进关时记下基地环原样，铁锹到期恢复原tile（codex二审：别把冰/树关硬写成砖）
 function fortifyBase(on){
-  // 基地周围一圈变钢/变砖
   const bc=6,br=12;
   const ring=[[br-1,bc-1],[br-1,bc],[br-1,bc+1],[br,bc-1],[br,bc+1]];
-  for(const [r,c] of ring){if(r<0||r>=ROWS||c<0||c>=COLS)continue;
-    MAP[r][c].t=on?'S':'B';MAP[r][c].q=[1,1,1,1];}
+  if(on){for(const [r,c] of ring){if(r<0||r>=ROWS||c<0||c>=COLS)continue;
+    MAP[r][c].t='S';MAP[r][c].q=[1,1,1,1];}return;}
+  if(BASE_RING)for(const o of BASE_RING){MAP[o.r][o.c].t=o.t;MAP[o.r][o.c].q=o.q.slice();}
 }
-function say(s){G.msg=s;G.msgT=120;}
+function say(s){G.msg=s;G.msgT=2;}
+
+/* ---------------- 4.5 武器库（买+装备，共用第1作钱包/存档） ---------------- */
+const shopEl=document.getElementById('shop'),shopList=document.getElementById('shopList');
+function shopOpen(){return shopEl.style.display!=='none';}
+function renderShop(){
+  if(!shopOpen())return;
+  const own=loadOwn();
+  let h='';
+  for(const w of TWEAPONS){
+    const owned=w.price===0||own.sw.indexOf(w.id)>=0;
+    const on=G.weapon===w.id;
+    let btn;
+    if(on)btn='<button disabled class="on">使用中</button>';
+    else if(owned)btn='<button data-act="equip" data-id="'+w.id+'">装备</button>';
+    else btn='<button data-act="buy" data-id="'+w.id+'"'+(G.coins<w.price?' disabled':'')+'>'+w.price+'金 买</button>';
+    h+='<div class="srow"><span>'+w.name+(owned?'':' 🔒')+'</span>'+btn+'</div>';
+  }
+  shopList.innerHTML=h;
+}
+document.getElementById('shopBtn').addEventListener('click',()=>{
+  shopEl.style.display=shopOpen()?'none':'block';renderShop();});
+document.getElementById('shopClose').addEventListener('click',()=>{shopEl.style.display='none';});
+function shopAct(act,id){
+  if(!TWEAPONS.some(w=>w.id===id))return false;   // codex二审：坏id不许回退成免费枪再装备
+  const w=tweapon(id),own=loadOwn(),owned=own.sw.indexOf(id)>=0;
+  if(act==='buy'){
+    if(w.price===0||owned)return false;           // 已拥有不重复扣费
+    G.coins=loadCoins();                          // 买前重读钱包，多标签不吞币
+    if(G.coins<w.price)return false;
+    G.coins-=w.price;saveCoins();unlockWeapon(id);say('买下 '+w.name+'！');
+  } else {
+    if(w.price>0&&!owned)return false;            // 没买/没捡的不许装备
+    G.weapon=id;lsSet('moday_cur_tank',id);say('换上 '+w.name+'！');
+  }
+  renderShop();return true;
+}
+addEventListener('storage',e=>{   // 别的标签页改了钱包/存档→这边同步，不拿旧快照覆盖
+  if(!G)return;
+  if(e.key==='moday_coin'){G.coins=loadCoins();renderShop();}
+  if(e.key==='moday_own')renderShop();
+});
+shopList.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');if(!b||b.disabled)return;
+  shopAct(b.dataset.act,b.dataset.id);
+});
 
 /* ---------------- 5 AI ---------------- */
 const SPAWN_PTS=[[0,0],[0,6],[0,12]];
-function updateSpawns(){
+function updateSpawns(dt){
   if(G.spawned>=G.total)return;
   if(G.enemies.filter(e=>e.alive).length>=CFG.maxAlive)return;
-  if(--G.spawnTimer>0)return;
-  G.spawnTimer=Math.max(60,CFG.spawnDelayBase-CFG.spawnDelayPerStage*G.stage);
-  const [r,c]=SPAWN_PTS[G.spawnPoint%3];G.spawnPoint++;
-  const kind=pickKind();
-  const e=mkTank(FX+c*TILE+3,FY+r*TILE+3,false,kind);
+  G.spawnTimer-=dt;   // 按秒扣（codex#9）：原来 -- 是每帧扣1，配秒值会第一帧就刷怪
+  if(G.spawnTimer>0)return;
+  G.spawnTimer=Math.max(1,CFG.spawnDelayBase-CFG.spawnDelayPerStage*G.stage);
+  if(G.freeze>0){G.spawnTimer=0.25;return;}
+  // codex二审P1：被占就换下一个出生口试，三个都占才等——玩家蹲一个口不会让全盘停刷
+  let e=null;
+  for(let k=0;k<3;k++){
+    const [r,c]=SPAWN_PTS[(G.spawnPoint+k)%3];
+    const t=mkTank(FX+c*TILE+3,FY+r*TILE+3,false,pickKind());
+    if(!tankBlocked(t,t.x,t.y)){e=t;G.spawnPoint=(G.spawnPoint+k+1)%3;break;}
+  }
+  if(!e){G.spawnTimer=0.25;return;}
   e.flash=(G.spawned%CFG.dropEvery===CFG.dropEvery-1);
-  e.inv=60;
+  e.inv=1;
   G.enemies.push(e);G.spawned++;
   addFx(e.x+e.w/2,e.y+e.w/2,'spawn');
 }
@@ -280,7 +426,7 @@ function pickKind(){
   return 0;
 }
 function updateEnemy(e,dt){
-  if(e.inv>0)e.inv--;
+  if(e.inv>0)e.inv-=dt;
   if(G.freeze>0)return;
   e.aiTimer-=dt;
   const moved=moveTank(e,e.dir,dt);
@@ -289,7 +435,7 @@ function updateEnemy(e,dt){
     e.dir=chooseDir(e);
   }
   if(e.cd>0)e.cd-=dt;
-  else if(Math.random()<CFG.fireProb){fireBullet(e);e.cd=0.5;}
+  else if(Math.random()<1-Math.pow(1-CFG.fireProb,dt*60)){fireBullet(e);e.cd=0.5;}
 }
 function chooseDir(e){
   // 偏向基地 + 随机；撞墙时优先换轴
@@ -301,7 +447,9 @@ function chooseDir(e){
   opts.push(Math.floor(Math.random()*4));
   for(const d of opts){const dd=DIRS[d];
     if(!tankBlocked(e,e.x+dd[0]*4,e.y+dd[1]*4))return d;}
-  return Math.floor(Math.random()*4);
+  for(let d=0;d<4;d++){const dd=DIRS[d];   // 兜底：扫一遍四个方向，挑真能走的，避免原地卡死
+    if(!tankBlocked(e,e.x+dd[0]*4,e.y+dd[1]*4))return d;}
+  return e.dir;
 }
 
 /* ---------------- 6 INPUT ---------------- */
@@ -314,10 +462,12 @@ function canvasPos(ev){
 }
 cv.addEventListener('pointerdown',ev=>{
   ev.preventDefault();
-  if(G.state!=='play'){newGame(G.stage);return;}
+  if(G.state!=='play'){newGame(G.state==='win'?G.stage+1:G.stage);return;}   // codex#4：过关进下一关
+  if(G.drag)return;   // codex#13：忽略第二根手指，不抢第一根
   const p=canvasPos(ev);G.drag={id:ev.pointerId,x0:p.x,y0:p.y,x:p.x,y:p.y};
   cv.setPointerCapture(ev.pointerId);
 });
+cv.addEventListener('lostpointercapture',endDrag);
 cv.addEventListener('pointermove',ev=>{
   if(!G.drag||G.drag.id!==ev.pointerId)return;
   const p=canvasPos(ev);G.drag.x=p.x;G.drag.y=p.y;
@@ -338,18 +488,19 @@ function inputDir(){
 /* ---------------- 7 UPDATE ---------------- */
 function update(dt){
   G.t+=dt;
-  if(G.msgT>0)G.msgT--;
-  if(G.freeze>0)G.freeze--;
-  if(G.shovel>0){G.shovel--;if(G.shovel===0)fortifyBase(false);}
+  if(shopOpen())return;   // codex二审P1：开武器库＝全暂停（含冻结/加固/提示计时），挑枪不被偷家也不掉保护
+  if(G.msgT>0)G.msgT-=dt;
+  if(G.freeze>0)G.freeze-=dt;
+  if(G.shovel>0){G.shovel-=dt;if(G.shovel<=0)fortifyBase(false);}
   if(G.state!=='play')return;
-  updateSpawns();
+  updateSpawns(dt);
   const p=G.player;
-  if(p.inv>0)p.inv--;
-  if(G.shield>0)G.shield--;
+  if(p.inv>0)p.inv-=dt;
+  if(G.shield>0)G.shield-=dt;
   const dir=inputDir();
   if(dir>=0)moveTank(p,dir,dt);
   if(p.cd>0)p.cd-=dt;
-  else {fireBullet(p);p.cd=tweapon(G.weapon).rate*(G.starTier>=1?0.7:1);}
+  else {fireBullet(p);p.cd=tweapon(G.weapon).rate*(G.starTier>=2?0.5:G.starTier>=1?0.7:1);}   // codex二审：第二颗星需要生效
   for(const e of G.enemies)if(e.alive)updateEnemy(e,dt);
   updateBullets(dt);
   for(const it of G.items){it.t+=dt;if(it.t>12)it.alive=false;
@@ -362,52 +513,86 @@ function update(dt){
   G.floats=G.floats.filter(f=>f.t<1);
   if(G.killed>=G.total&&G.enemies.every(e=>!e.alive)){G.state='win';}
 }
+/* 两线段最近距离（codex#14：相向高速弹用扫掠判撞，不靠帧末两点距离） */
+function segSegDist(ax,ay,bx,by,cx,cy,dx,dy){
+  const d1x=bx-ax,d1y=by-ay,d2x=dx-cx,d2y=dy-cy,rx=ax-cx,ry=ay-cy;
+  const a=d1x*d1x+d1y*d1y,e=d2x*d2x+d2y*d2y,f=d2x*rx+d2y*ry;
+  let s,t;
+  if(a<=1e-8&&e<=1e-8)return Math.hypot(rx,ry);
+  if(a<=1e-8){s=0;t=Math.min(1,Math.max(0,f/e));}
+  else{const c=d1x*rx+d1y*ry;
+    if(e<=1e-8){t=0;s=Math.min(1,Math.max(0,-c/a));}
+    else{const b=d1x*d2x+d1y*d2y,den=a*e-b*b;
+      s=den!==0?Math.min(1,Math.max(0,(b*f-c*e)/den)):0;
+      t=(b*s+f)/e;
+      if(t<0){t=0;s=Math.min(1,Math.max(0,-c/a));}
+      else if(t>1){t=1;s=Math.min(1,Math.max(0,(b-c)/a));}}}
+  return Math.hypot(ax+d1x*s-(cx+d2x*t),ay+d1y*s-(cy+d2y*t));
+}
 function updateBullets(dt){
+  for(const b of G.bullets){b.px=b.x;b.py=b.y;}   // codex二审：扫掠对撞两边都要有本帧起点
   for(const b of G.bullets){
     if(!b.alive)continue;
-    const d=DIRS[b.dir];const step=b.spd*dt;
-    b.x+=d[0]*step;b.y+=d[1]*step;
-    if(b.x<FX||b.x>FX+COLS*TILE||b.y<FY||b.y>FY+ROWS*TILE){b.alive=false;addFx(b.x,b.y,'hit');continue;}
-    const cell=cellAt(b.x,b.y);
-    if(cell&&solidForBullet(cell)){
-      if(cell.t==='B')breakBrick(cell,b.x,b.y);
-      else addFx(b.x,b.y,'hit');
-      if(b.opts.splash)explode(b.x,b.y);
-      b.alive=false;continue;
-    }
-    if(cell&&cell.t==='H'){b.alive=false;hitBase();continue;}
-    if(b.owner.isP){
-      for(const e of G.enemies){if(!e.alive||e.inv>0)continue;
-        if(rectHit({x:b.x-5,y:b.y-5,w:10,h:10},tankRect(e))){
-          b.alive=false;damageEnemy(e,b.dmg);
-          if(b.opts.frz)G.freeze=Math.max(G.freeze,b.opts.frz*60);
-          if(b.opts.splash)explode(b.x,b.y);
-          break;}}
-    } else {
-      const p=G.player;
-      if(p.alive&&p.inv<=0&&rectHit({x:b.x-5,y:b.y-5,w:10,h:10},tankRect(p))){
-        b.alive=false;
-        if(G.shield>0){G.shield=0;addFx(p.x+p.w/2,p.y+p.w/2,'hit');}
-        else hitPlayer();
+    const d=DIRS[b.dir],step=b.spd*dt;
+    const n=Math.max(1,Math.ceil(step/(TILE/2)));   // 子步进：每步≤半格，不跨格漏撞
+    for(let s=0;s<n&&b.alive;s++){
+      const px=b.x,py=b.y;
+      b.x+=d[0]*step/n;b.y+=d[1]*step/n;
+      if(b.x<FX||b.x>FX+COLS*TILE||b.y<FY||b.y>FY+ROWS*TILE){b.alive=false;addFx(b.x,b.y,'hit');break;}
+      const cell=cellAt(b.x,b.y);
+      if(cell&&solidForBullet(cell)){
+        if(cell.t==='B'){
+          // 打中的小块早已没了＝子弹从缺口穿过去，不再"凭空消失"
+          if(!breakBrick(cell,b.x,b.y))continue;
+        } else addFx(b.x,b.y,'hit');
+        if(b.opts.splash)explode(b.x,b.y);
+        b.alive=false;break;
       }
+      if(cell&&cell.t==='H'){b.alive=false;
+        if(!b.owner.isP)hitBase();else addFx(b.x,b.y,'hit');   // codex#7：自家子弹不打自家基地
+        break;}
+      if(b.owner.isP){
+        for(const e of G.enemies){if(!e.alive||e.inv>0)continue;
+          if(rectHit({x:b.x-5,y:b.y-5,w:10,h:10},tankRect(e))){
+            b.alive=false;damageEnemy(e,b.dmg);
+            if(b.opts.frz)G.freeze=Math.max(G.freeze,b.opts.frz);
+            if(b.opts.splash)explode(b.x,b.y);
+            break;}}
+      } else {
+        const p=G.player;
+        if(p.alive&&p.inv<=0&&rectHit({x:b.x-5,y:b.y-5,w:10,h:10},tankRect(p))){
+          b.alive=false;
+          if(G.shield>0){G.shield=0;addFx(p.x+p.w/2,p.y+p.w/2,'hit');}
+          else hitPlayer();
+        }
+      }
+      if(!b.alive)break;
+      // 子弹对撞（玩家子弹不被敌方撞消：焕宸爸爸反馈"子弹打不到"）
+      for(const o of G.bullets){if(o===b||!o.alive||o.owner===b.owner)continue;
+        if(b.owner.isP||o.owner.isP)continue;
+        const ox=o.px===undefined?o.x:o.px,oy=o.py===undefined?o.y:o.py;
+        if(segSegDist(px,py,b.x,b.y,ox,oy,o.x,o.y)<10){o.alive=false;b.alive=false;break;}}
     }
-    // 子弹对撞
-    for(const o of G.bullets){if(o===b||!o.alive||o.owner===b.owner)continue;
-      if(Math.hypot(o.x-b.x,o.y-b.y)<10){o.alive=false;b.alive=false;}}
   }
   G.bullets=G.bullets.filter(b=>b.alive);
 }
 function explode(x,y){addFx(x,y,'boom');
-  for(const e of G.enemies)if(e.alive&&Math.hypot(e.x+e.w/2-x,e.y+e.w/2-y)<80)damageEnemy(e,2);}
+  for(const e of G.enemies)if(e.alive&&e.inv<=0&&Math.hypot(e.x+e.w/2-x,e.y+e.w/2-y)<80)damageEnemy(e,2);}
 function hitPlayer(){
   G.hearts--;addFx(G.player.x+G.player.w/2,G.player.y+G.player.w/2,'boom');
   if(G.hearts<=0){G.state='lose';return;}
-  G.player.x=FX+4*TILE+3;G.player.y=FY+12*TILE+3;G.player.dir=0;G.player.inv=120;G.starTier=0;
+  // codex#12：重生点被占就换旁边空位，不重生在敌人身上
+  const spots=[[4,12],[3,12],[5,12],[2,12],[8,12],[4,11]];
+  let placed=false;
+  for(const [c,r] of spots){const nx=FX+c*TILE+3,ny=FY+r*TILE+3;
+    if(!tankBlocked(G.player,nx,ny)){G.player.x=nx;G.player.y=ny;placed=true;break;}}
+  if(!placed){G.player.x=FX+4*TILE+3;G.player.y=FY+12*TILE+3;}
+  G.player.dir=0;G.player.inv=2;G.starTier=0;
   say('小心！还剩 '+G.hearts+' 颗心');
 }
 function hitBase(){
   G.hearts--;addFx(FX+6*TILE+TILE/2,FY+12*TILE+TILE/2,'boom');
-  if(G.hearts<=0){G.state='lose';return;}
+  if(G.hearts<=0){G.baseDead=true;G.state='lose';return;}
   say('基地挨了一下！还剩 '+G.hearts+' 颗心');
 }
 
@@ -426,7 +611,7 @@ function draw(){
   for(const f of G.fx)drawFx(f);
   for(const f of G.floats){ctx.globalAlpha=1-f.t;ctx.fillStyle=f.col;ctx.font='bold 26px sans-serif';ctx.fillText(f.txt,f.x,f.y);ctx.globalAlpha=1;}
   if(G.freeze>0){ctx.fillStyle='rgba(120,200,255,0.10)';ctx.fillRect(FX,FY,COLS*TILE,ROWS*TILE);}
-  if(G.msgT>0){ctx.fillStyle='#fff';ctx.font='bold 30px sans-serif';ctx.textAlign='center';ctx.fillText(G.msg,W/2,FY+ROWS*TILE+40);ctx.textAlign='left';}
+  if(G.msgT>0){ctx.fillStyle='#fff';ctx.font='bold 30px sans-serif';ctx.textAlign='center';ctx.fillText(G.msg,W/2,H-56);ctx.textAlign='left';}   // codex二审：原来y=932画出画布外，提示全被裁
   if(G.state!=='play')drawEnd();
   drawTouchHint();
 }
@@ -442,6 +627,7 @@ function drawHUD(){
   drawCoin(W-220,36);ctx.fillStyle='#ffd75e';ctx.font='bold 28px sans-serif';ctx.fillText(String(G.coins),W-190,46);
   // 武器
   ctx.fillStyle='#9fd08a';ctx.font='24px sans-serif';ctx.fillText('武器：'+tweapon(G.weapon).name,W-560,46);
+  const sc=document.getElementById('shopCoins');if(sc&&sc.textContent!==String(G.coins))sc.textContent=String(G.coins);
 }
 function drawHeart(x,y,on){const im=artImg('heart');if(im){ctx.drawImage(im,x-20,y-20,40,40);return;}
   ctx.fillStyle=on?'#e5484d':'#444';ctx.beginPath();
@@ -453,7 +639,8 @@ function drawTiles(over){
   for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
     const cell=MAP[r][c],x=FX+c*TILE,y=FY+r*TILE;
     if(cell.t==='T'&&over){drawTile('tile_tree',x,y,cell);continue;}
-    if(cell.t==='T'&&!over)continue;
+    if(over)continue;   // codex#16：覆盖层只画树林，别把砖/钢/水再盖到子弹上
+    if(cell.t==='T')continue;
     if(cell.t==='B'){drawBrick(x,y,cell);continue;}
     if(cell.t==='S'||cell.t==='W'||cell.t==='I')drawTile('tile_'+({S:'steel',W:'water',I:'ice'})[cell.t],x,y,cell);
   }
@@ -470,7 +657,7 @@ function drawBrick(x,y,cell){
   const h=TILE/2;
   for(let q=0;q<4;q++){if(!cell.q[q])continue;
     const qx=x+(q%2)*h,qy=y+Math.floor(q/2)*h;
-    if(im){const hs=im.naturalWidth/2;ctx.drawImage(im,(q%2)*hs,Math.floor(q/2)*hs,hs,hs,qx,qy,h,h);continue;}
+    if(im){const hs=im.naturalWidth/2,vs=im.naturalHeight/2;ctx.drawImage(im,(q%2)*hs,Math.floor(q/2)*vs,hs,vs,qx,qy,h,h);continue;}
     ctx.fillStyle='#b45309';ctx.fillRect(qx,qy,h,h);
     ctx.strokeStyle='#7c2d12';ctx.lineWidth=2;
     ctx.strokeRect(qx+1,qy+1,h-2,h-2);
@@ -478,17 +665,23 @@ function drawBrick(x,y,cell){
 }
 function drawBase(){
   const x=FX+6*TILE,y=FY+12*TILE;
-  const im=artImg(G.hearts>0?'base':'base_dead');
+  const im=artImg(G.baseDead?'base_dead':'base');
   if(im){ctx.drawImage(im,x,y,TILE,TILE);return;}
   ctx.fillStyle='#f6e05e';ctx.fillRect(x+6,y+6,TILE-12,TILE-12);
   ctx.fillStyle='#b7791f';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.fillText('家',x+TILE/2,y+TILE/2+12);ctx.textAlign='left';
 }
 function drawTank(t){
-  const dirName=['up','right','down','left'][t.dir];
-  const key=t.isP?'hero_tank_'+dirName:'ztank'+t.kind+'_'+dirName;
+  const dn=['up','right','down','left'][t.dir];
+  /* Trae 交付图的方向命名与代码不一致（逐张实测：坦克套文件名 down 画的是朝右、left 画的是朝下、right 画的是朝左；
+     站立僵尸套 left 画的是正面(朝下)、right 与 down 画的是枪朝左的侧面，缺朝右图）。
+     这里按实测映射＋朝右时水平镜像补出右向，不改 Trae 原图，以后 Trae 重交命名正确的图再删这段映射。 */
+  let key,flip=false;
+  if(t.isP&&!HERO_STAND){const ROT={up:'up',right:'down',down:'left',left:'right'};key='hero_tank_'+ROT[dn];}
+  else{const POSE={up:'up',down:'left',left:'right',right:'right'};key=(t.isP?'hero_tank':'ztank'+t.kind)+'_'+POSE[dn];flip=(dn==='right');}
   const im=artImg(key);
   if(t.inv>0&&Math.floor(G.t*10)%2===0&&!im)return; // 出生闪烁
-  if(im){ctx.drawImage(im,t.x-3,t.y-3,t.w+6,t.w+6);}
+  if(im){if(flip){ctx.save();ctx.translate(t.x+t.w/2,0);ctx.scale(-1,1);ctx.drawImage(im,-(t.w/2)-3,t.y-3,t.w+6,t.w+6);ctx.restore();}
+    else ctx.drawImage(im,t.x-3,t.y-3,t.w+6,t.w+6);}
   else {
     const cols=t.isP?['#4a7c3f','#6b8f5a']: [['#8a8f98','#6b7078'],['#b0894a','#8a6a35'],['#7a5aa0','#5a4080'],['#5a7a8a','#40606f']][t.kind];
     ctx.fillStyle=cols[0];ctx.fillRect(t.x,t.y,t.w,t.w);
@@ -535,8 +728,9 @@ function drawFx(f){
     ctx.strokeStyle='rgba(255,255,255,'+(1-p)+')';ctx.lineWidth=3;
     ctx.strokeRect(f.x-30+20*p,f.y-30+20*p,60-40*p,60-40*p);}
   else if(f.kind==='chip'){ctx.fillStyle='rgba(180,83,9,'+(1-p)+')';ctx.fillRect(f.x-4,f.y-4,8,8);}
-  else if(f.kind==='laser'){ctx.strokeStyle='rgba(255,80,80,'+(1-p)+')';ctx.lineWidth=6;
-    ctx.beginPath();ctx.moveTo(f.x,f.y);const d=DIRS[G.player.dir];ctx.lineTo(f.x+d[0]*600,f.y+d[1]*600);ctx.stroke();}
+  else if(f.kind==='laser'){ctx.save();ctx.beginPath();ctx.rect(FX,FY,COLS*TILE,ROWS*TILE);ctx.clip();
+    ctx.strokeStyle='rgba(255,80,80,'+(1-p)+')';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(f.x,f.y);const d=DIRS[f.dir||0],L=f.len||900;ctx.lineTo(f.x+d[0]*L,f.y+d[1]*L);ctx.stroke();ctx.restore();}
   else {ctx.fillStyle='rgba(255,255,255,'+(1-p)+')';ctx.fillRect(f.x-3,f.y-3,6,6);}
 }
 function drawEnd(){
