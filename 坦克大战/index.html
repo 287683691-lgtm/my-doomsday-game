@@ -13,6 +13,9 @@
   #shopBtn{position:fixed;right:10px;top:80px;z-index:15;padding:10px 16px;border-radius:16px;
     background:rgba(20,16,15,.82);color:#9fd08a;font:700 16px/1 'PingFang SC','Microsoft YaHei',sans-serif;
     border:1px solid rgba(159,208,138,.5);cursor:pointer;}
+  #pauseBtn{position:fixed;right:10px;top:16px;z-index:15;padding:10px 16px;border-radius:16px;
+    background:rgba(20,16,15,.82);color:#ffd75e;font:700 16px/1 'PingFang SC','Microsoft YaHei',sans-serif;
+    border:1px solid rgba(255,215,94,.5);cursor:pointer;}
   #shop{position:fixed;right:6px;top:124px;z-index:16;width:270px;touch-action:pan-y;
     max-height:calc(100vh - 134px - env(safe-area-inset-bottom));overflow:auto;
     background:rgba(16,20,24,.95);border:1px solid rgba(159,208,138,.5);border-radius:14px;padding:12px;
@@ -27,8 +30,26 @@
 </head>
 <body>
 <div id="wrap"><canvas id="cv" width="1370" height="920"></canvas></div>
-<a id="btnHome" href="../index.html" style="position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;padding:9px 15px;border-radius:16px;background:rgba(20,16,15,.78);color:#ffd54f;font:700 15px/1 'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;border:1px solid rgba(255,213,79,.45);pointer-events:auto">⌂ 首页</a>
+<a id="btnHome" href="../index.html" style="position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:15;padding:9px 15px;border-radius:16px;background:rgba(20,16,15,.78);color:#ffd54f;font:700 15px/1 'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;border:1px solid rgba(255,213,79,.45);pointer-events:auto">⌂ 首页</a>
 <div id="shopBtn">🧰 武器库</div>
+<div id="pauseBtn">⏸ 暂停</div>
+<div id="pauseMask" style="display:none;position:fixed;inset:0;z-index:16;background:rgba(8,10,12,.55);"></div>
+<div id="pauseBox" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:17;width:min(78vw,360px);padding:22px 18px;border-radius:18px;background:rgba(16,20,24,.97);border:1px solid rgba(159,208,138,.55);color:#fff;text-align:center;font:700 17px/1.6 'PingFang SC','Microsoft YaHei',sans-serif;">
+  <div style="color:#ffd75e;font-size:20px;margin-bottom:14px;">⏸ 暂停中</div>
+  <button id="btnResume" style="display:block;width:100%;margin:0 0 10px;padding:12px;border:none;border-radius:12px;background:#4a7c3f;color:#fff;font:700 17px/1 inherit;cursor:pointer;">继续</button>
+  <button id="btnRestart" style="display:block;width:100%;margin:0 0 10px;padding:12px;border:none;border-radius:12px;background:#3a4148;color:#fff;font:700 17px/1 inherit;cursor:pointer;">重新开始本关</button>
+  <a id="btnPauseHome" href="../index.html" style="display:block;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;background:#3a4148;color:#fff;font:700 17px/1 inherit;text-decoration:none;">回首页</a>
+</div>
+
+<!-- 开局/暂停遮罩：孩子说一进去就突然开始不习惯，所以进关先停在「开始」上 -->
+<div id="gate" style="position:fixed;inset:0;z-index:18;display:flex;align-items:center;justify-content:center;background:rgba(8,10,12,.62);">
+  <div style="text-align:center;color:#fff;font-family:'PingFang SC','Microsoft YaHei',sans-serif;">
+    <div id="gateTitle" style="font:700 26px/1.4 'PingFang SC','Microsoft YaHei',sans-serif;color:#9fd08a;">坦克大战</div>
+    <div id="gateSub" style="margin:8px 0 22px;font:700 18px/1.4 'PingFang SC','Microsoft YaHei',sans-serif;color:#ffd75e;">第 1 关</div>
+    <button id="gateStart" style="padding:16px 52px;border:none;border-radius:16px;background:#4a7c3f;color:#fff;font:700 22px/1 'PingFang SC','Microsoft YaHei',sans-serif;cursor:pointer;box-shadow:0 4px 0 #2f5228;">▶ 开始</button>
+    <div style="margin-top:16px;font:600 14px/1.4 'PingFang SC','Microsoft YaHei',sans-serif;color:#9aa3ad;">手指按住屏幕拖动 = 开坦克，自动开枪</div>
+  </div>
+</div>
 <div id="shop" style="display:none">
   <div id="shopHead"><span>武器库 · 金币 <span id="shopCoins">0</span></span><span id="shopClose">✕</span></div>
   <div id="shopList"></div>
@@ -211,7 +232,7 @@ function newGame(stage){
     drag:null, msg:'', msgT:0};
   G.player.inv=2;
   if(shopEl)shopEl.style.display='none';   // codex二审：重开新局必须关商店，否则新局被暂停卡死
-  speak(['tk_start','di'].concat(numKeys(stage),['guan']));
+  showGate('坦克大战','第 '+stage+' 关','▶ 开始');   // 不直接开打：等孩子点开始
 }
 function mkTank(x,y,isP,kind){
   return {x,y,w:TILE-6,isP,kind,dir:isP?0:2,spd:isP?CFG.playerSpd:CFG.enemySpd[kind],
@@ -378,7 +399,26 @@ function ttsFallback(k){try{if(typeof speechSynthesis==='undefined')return;
 
 /* ---------------- 4.5 武器库（买+装备，共用第1作钱包/存档） ---------------- */
 const shopEl=document.getElementById('shop'),shopList=document.getElementById('shopList');
+/* 开局闸门 gateOpen()=遮罩还在；暂停 pauseOpen()=玩家点暂停/切后台。两者都让 update 一帧不跑，画面留在原地 */
 function shopOpen(){return shopEl.style.display!=='none';}
+function gateEl(){return document.getElementById('gate');}
+function gateOpen(){const g=gateEl();return !!g&&g.style.display!=='none';}
+function pauseOpen(){const b=document.getElementById('pauseBox');return !!b&&b.style.display!=='none';}
+function showGate(title,sub,btnText){
+  const g=gateEl();if(!g)return;
+  document.getElementById('gateTitle').textContent=title;
+  document.getElementById('gateSub').textContent=sub;
+  document.getElementById('gateStart').textContent=btnText;
+  g.style.display='flex';
+}
+function hideGate(){const g=gateEl();if(g)g.style.display='none';}
+function openPause(){if(gateOpen()||shopOpen())return;
+  const m=document.getElementById('pauseMask'),b=document.getElementById('pauseBox');
+  if(m)m.style.display='block';if(b)b.style.display='block';}
+function closePause(){const m=document.getElementById('pauseMask'),b=document.getElementById('pauseBox');
+  if(m)m.style.display='none';if(b)b.style.display='none';}
+/* 关数标题：「第 N 关」 */
+function stageTitle(n){return '第 '+n+' 关';}
 function renderShop(){
   if(!shopOpen())return;
   const own=loadOwn();
@@ -397,6 +437,18 @@ function renderShop(){
 document.getElementById('shopBtn').addEventListener('click',()=>{
   shopEl.style.display=shopOpen()?'none':'block';renderShop();if(shopOpen())speak(sndOn?['welcome']:[]);});
 document.getElementById('shopClose').addEventListener('click',()=>{shopEl.style.display='none';});
+/* 开始：收闸门并念报幕（音色和第1作同一链） */
+document.getElementById('gateStart').addEventListener('click',()=>{
+  hideGate();closePause();
+  speak(['tk_start','di'].concat(numKeys(G.stage),['tk_guan']));
+});
+document.getElementById('pauseBtn').addEventListener('click',()=>{
+  if(shopOpen()){shopEl.style.display='none';}
+  if(pauseOpen())closePause();else openPause();
+});
+document.getElementById('btnResume').addEventListener('click',closePause);
+document.getElementById('btnRestart').addEventListener('click',()=>{closePause();newGame(G.stage);});
+addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.state==='play'&&!gateOpen())openPause();});
 function shopAct(act,id){
   if(!TWEAPONS.some(w=>w.id===id))return false;   // codex二审：坏id不许回退成免费枪再装备
   const w=tweapon(id),own=loadOwn(),owned=own.sw.indexOf(id)>=0;
@@ -489,6 +541,7 @@ function canvasPos(ev){
 }
 cv.addEventListener('pointerdown',ev=>{
   ev.preventDefault();
+  if(gateOpen()||pauseOpen())return;
   if(G.state!=='play'){newGame(G.state==='win'?G.stage+1:G.stage);return;}   // codex#4：过关进下一关
   if(G.drag)return;   // codex#13：忽略第二根手指，不抢第一根
   const p=canvasPos(ev);G.drag={id:ev.pointerId,x0:p.x,y0:p.y,x:p.x,y:p.y};
@@ -514,6 +567,7 @@ function inputDir(){
 
 /* ---------------- 7 UPDATE ---------------- */
 function update(dt){
+  if(gateOpen()||pauseOpen())return;   // 开局没点开始 / 点了暂停：全部计时停住，画面不冻帧
   G.t+=dt;
   if(shopOpen())return;   // codex二审P1：开武器库＝全暂停（含冻结/加固/提示计时），挑枪不被偷家也不掉保护
   if(G.msgT>0)G.msgT-=dt;
@@ -770,7 +824,7 @@ function drawEnd(){
 }
 function drawTouchHint(){
   ctx.fillStyle='rgba(255,255,255,0.5)';ctx.font='22px sans-serif';
-  ctx.fillText('手指在屏幕上划：坦克跟着走 · 自动开火',24,H-20);
+  ctx.fillText('手指在屏幕上划：坦克跟着走 · 自动开火',110,H-20);   // 让开左下角首页键
 }
 
 /* ---------------- 主循环 ---------------- */
