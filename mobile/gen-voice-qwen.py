@@ -23,7 +23,7 @@ VOICE_HERO = 'longhuohuo_v3.1'
 MENU_KEYS = {'mymd', 'tagline', 'char_thin', 'char_fat'}
 TANK_KEYS = {'tk_start', 'tk_lose', 'tk_base', 'tk_care', 'tk_heart', 'tk_life', 'tk_star', 'tk_shield',
              'tk_shovel', 'tk_freeze', 'tk_grenade', 'tk_unlock', 'tk_buy', 'tk_equip', 'tk_locked',
-             'tk_poor', 'tk_win', 'tk_cur', 'tk_coin', 'tk_guan'}
+             'tk_poor', 'tk_win', 'tk_cur', 'tk_coin', 'tk_guan', 'tk_repeat'}
 EXPECTED_KEYS = 133 + len(TANK_KEYS)
 MODEL = 'qwen3-tts-flash'
 MODEL_HERO = 'qwen-audio-3.1-tts-flash'

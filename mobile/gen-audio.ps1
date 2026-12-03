@@ -151,6 +151,7 @@ $linesTank = [ordered]@{
   'tk_win'    = '打赢啦！下一关'
   'tk_cur'    = '当前武器'
   'tk_coin'   = '金币！'
+  'tk_repeat' = '再点一下换上'
   'tk_guan'   = '关'
 }
 # 坦克句并入同一张表（键名唯一，语音同 gen-voice-qwen.py 的龙火火链路）

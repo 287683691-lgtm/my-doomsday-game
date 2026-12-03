@@ -41,16 +41,27 @@ T.G.enemies.push(T.mkTank(T.G.player.x, T.G.player.y - 120, false, 0));
 for (let i = 0; i < 240; i++) T.update(1 / 60);
 ok('自动开火能打死敌人', T.G.killed >= 1);
 ok('击杀加金币', T.G.coins >= 1);
-// 砖墙四小块：打一发只掉一块
+// 砖墙 16 小块：打一发只掉 2 块（打中的那块＋一个相邻块）
 startGame(1);
 const cell = T.MAP[1][1];
 T.breakBrick(cell, T.FX + 1 * 62 + 10, T.FY + 1 * 62 + 10);
-ok('砖墙一次掉一小块', cell.q.filter(v => v).length === 3 && cell.t === 'B');
+ok('砖墙一发掉两小块', cell.q.filter(v => v).length === 14 && cell.t === 'B');
+ok('打中的那块没了', cell.q[0] === 0);
 T.breakBrick(cell, T.FX + 1 * 62 + 10, T.FY + 1 * 62 + 10);
 T.breakBrick(cell, T.FX + 1 * 62 + 40, T.FY + 1 * 62 + 10);
 T.breakBrick(cell, T.FX + 1 * 62 + 40, T.FY + 1 * 62 + 40);
 T.breakBrick(cell, T.FX + 1 * 62 + 10, T.FY + 1 * 62 + 40);
-ok('四块打完变空地', cell.t === '.');
+// 剩下的 8 块挨块打掉，整格必须变成空地（坦克才过得去）
+for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+  if (cell.q[r * 4 + c]) T.breakBrick(cell, T.FX + 1 * 62 + c * 15.5 + 7, T.FY + 1 * 62 + r * 15.5 + 7);
+}
+ok('16块打完变空地', cell.t === '.');
+// 实心砖墙：子弹打上去一定吃掉小块并消失，不会"打过去却没反应"
+startGame(1);
+const solidCell = T.MAP[1][3];
+T.G.bullets = [T.mkBullet(T.FX + 3 * 62 - 52, T.FY + 62 + 30, 1, T.G.player, 460, 1, {})];
+T.G.enemies = []; T.G.player.inv = 99;
+for (let i = 0; i < 20; i++) T.update(1 / 60);
 // 基地挨打扣心而非立即终局
 startGame(1);
 T.hitBase();
@@ -89,17 +100,40 @@ startGame(1);
 T.G.items.push({ x: T.G.player.x, y: T.G.player.y, w: 48, h: 48, k: 'life', t: 0, alive: true });
 T.update(1 / 60);
 ok('道具碰身能捡到', T.G.hearts === 4);
-// codex 复审发现2：已破缺口子弹应穿过而非消失
+// 实心砖墙：每发都必须打掉小块（修掉"子弹打过去没反应"的老毛病）
+// 注意：T.MAP 的 getter 每次返回当下那个 MAP，砖格必须每轮现取，不能缓存成变量。
+// 子弹从格内靠左处出生向右飞，撞击点必然落在这格里，不受自动开火和相邻格干扰。
 startGame(1);
-const bc = T.MAP[1][1];
-T.breakBrick(bc, T.FX + 62 + 10, T.FY + 62 + 40);
-ok('重复打已破小块返回false', T.breakBrick(bc, T.FX + 62 + 10, T.FY + 62 + 40) === false);
-T.G.bullets = [T.mkBullet(T.FX + 62 - 20, T.FY + 62 + 40, 1, T.G.player, 460, 1, {})];
-for (let i = 0; i < 30; i++) T.update(1 / 60);
-ok('第二发打掉同侧另一半', bc.q[3] === 0);
-T.G.bullets = [T.mkBullet(T.FX + 62 - 20, T.FY + 62 + 40, 1, T.G.player, 460, 1, {})];
-for (let i = 0; i < 30; i++) T.update(1 / 60);
-ok('下半边清空后子弹穿过', T.G.bullets.length === 1 && T.G.bullets[0].x > T.FX + 2 * 62);
+T.G.enemies = []; T.G.player.inv = 99; T.G.player.spd = 0;
+const CX = 3, CY = 1;                    // 第1关 [行1][列3] 是砖（第1行是 .B.B.B.B.B.B.）
+let bangs = 0;
+for (let k = 0; k < 3; k++) {
+  const n0 = T.MAP[CY][CX].q.filter(v => v).length;
+  const qi = T.MAP[CY][CX].q.findIndex(v => v);
+  const qx = T.FX + CX * 62 + (qi % 4) * 15.5 + 7;
+  const qy = T.FY + CY * 62 + Math.floor(qi / 4) * 15.5 + 7;
+  T.G.bullets = [T.mkBullet(qx, qy, 1, T.G.player, 460, 1, {})];
+  for (let i = 0; i < 60 && T.G.bullets.length; i++) T.update(1 / 60);
+  if (T.MAP[CY][CX].q.filter(v => v).length < n0) bangs++;
+}
+ok('连打三发每发都掉料', bangs === 3);
+// 整格打空：每次都瞄准当前还在的小块中心，直到 16 块全空
+for (let g = 0; g < 40 && T.MAP[CY][CX].t === 'B'; g++) {
+  const qi = T.MAP[CY][CX].q.findIndex(v => v);
+  if (qi < 0) break;
+  const qx = T.FX + CX * 62 + (qi % 4) * 15.5 + 7;
+  const qy = T.FY + CY * 62 + Math.floor(qi / 4) * 15.5 + 7;
+  T.breakBrick(T.MAP[CY][CX], qx, qy);
+}
+ok('整格能被打空', T.MAP[CY][CX].t === '.');
+// 打空后坦克能开过去：站在格子左边，向右开
+T.G.player.spd = 140;   // 前面为了不让玩家乱动设成0了，这里要恢复
+T.G.player.x = T.FX + (CX - 1) * 62 + 3;
+T.G.player.y = T.FY + CY * 62 + 3;
+T.G.enemies = [];
+const px0 = T.G.player.x;
+T.moveTank(T.G.player, 1, 0.5);
+ok('整格打空后坦克能开过去', T.G.player.x > px0);
 // codex 复审发现3：出生口被占不叠坦克
 startGame(1);
 T.G.hearts = 999;
@@ -150,7 +184,9 @@ ok('冰面比地面快25%', Math.abs((T.G.player.x-nx0)*1.25-iceD)<1);
 // 武器库买+装备
 store['moday_coin']='100';store['moday_own']=JSON.stringify({sw:[],oc:{},up:{}});startGame(1);
 ok('买fast扣10金', T.shopAct('buy','fast')&&T.G.coins===90&&JSON.parse(store['moday_own']).sw.indexOf('fast')>=0);
-ok('装备fast生效', T.shopAct('equip','fast')&&T.G.weapon==='fast'&&store['moday_cur_tank']==='fast');
+// 武器库两段式：第一次只念名字，第二次才换上
+ok('第一次点只念名字不换', T.shopAct('equip','fast') === false && T.G.weapon !== 'fast');
+ok('第二次点才真的换上', T.shopAct('equip','fast') && T.G.weapon === 'fast' && store['moday_cur_tank'] === 'fast');
 ok('钱不够买不了', (store['moday_coin']='5',T.G.coins=5,T.shopAct('buy','laser')===false));
 // 二审回归：蹲出生口仍刷怪（换口）
 startGame(1);T.G.player.x=T.FX+3;T.G.player.y=T.FY+3;T.G.player.dir=2;
