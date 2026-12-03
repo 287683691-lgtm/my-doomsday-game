@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>《我的末日》第2个小游戏 · 方向试玩 A/B</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0f1e;overflow:hidden;
+    font-family:"HarmonyOS Sans SC","Microsoft YaHei","PingFang SC",sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block;background:#101a2c;border-radius:8px;touch-action:none;-webkit-user-drag:none}
+  #err{position:absolute;left:0;top:0;right:0;background:#b71c1c;color:#fff;
+    font:13px/1.5 monospace;padding:6px 8px;display:none;white-space:pre-wrap;z-index:9}
+</style></head><body>
+<div id="err"></div>
+<div id="wrap"><canvas id="cv"></canvas></div>
+<script>
+window.onerror=function(m,s,l){var d=document.getElementById('err');
+  d.style.display='block';d.textContent='脚本错误：'+m+'\n'+s+':'+l;return false;};
+
+/* ============================================================
+   《我的末日》第 2 个小游戏 · 方向试玩稿（灰盒）
+   目的：让焕宸亲手玩 A / B 两个方向，看哪个更好玩，他挑一个。
+   本文件是"扔掉的试验品"：没有存档、没有美术精修、数值硬编码。
+   已复用的东西：游戏 1 的人物画法与 5 套衣服（原样搬，一字未改）。
+   ============================================================ */
+/* rrect / star 两个基础画笔（原样搬自游戏 1） */
+function rrect(ctx,x,y,w,h,r){
+  r=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+function star(ctx,x,y,r,c,rot){
+  ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.fillStyle=c;ctx.beginPath();
+  for(let i=0;i<10;i++){
+    const a=-Math.PI/2+i*Math.PI/5, rr=i%2?r*0.45:r;
+    ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);
+  }
+  ctx.closePath();ctx.fill();ctx.restore();
+}
+/* ---------- 主角 1~5 与 5 套衣服（原样搬自游戏 1，一字未改） ---------- */
+/* ---------- 主角 1：焕宸 · 迷彩小战士（已选定） ---------- */
+const HERO={
+  body:'#6d7f52', bodyDark:'#55663f', leg:'#5b6b45', boot:'#2f2f24', tone:'#ffe0b2',
+  hatC:'#6d7f52', hatB:'#4a5a36', starC:'#e53935',
+  camo:['#4a5a33','#8a6f47','#33402a'], belt:'#26261c', buckle:'#c0a060'
+};
+function drawSoldier(ctx,x,y,s,sk,t,fire){
+  const u=s/84;
+  const blink=(Math.sin(t*1.6+1)>0.985);
+  const liftL=Math.max(0,Math.sin(t*7))*3*u, liftR=Math.max(0,-Math.sin(t*7))*3*u;
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.22)';
+  ctx.beginPath();ctx.ellipse(0,1,15*u,3.4*u,0,0,7);ctx.fill();
+  ctx.fillStyle=sk.leg;
+  rrect(ctx,-9*u,-24*u,7*u,20*u-liftL,2.5*u);ctx.fill();
+  rrect(ctx,2*u,-24*u,7*u,20*u-liftR,2.5*u);ctx.fill();
+  ctx.fillStyle=sk.boot;
+  rrect(ctx,-10*u,-5*u-liftL,9*u,5*u,2*u);ctx.fill();
+  rrect(ctx,1*u,-5*u-liftR,9*u,5*u,2*u);ctx.fill();
+  ctx.fillStyle=sk.body;
+  rrect(ctx,-10*u,-54*u,20*u,31*u,4*u);ctx.fill();
+  ctx.fillStyle=sk.bodyDark;
+  rrect(ctx,-10*u,-32*u,20*u,9*u,3*u);ctx.fill();
+  if(sk.camo){
+    const cs=sk.camo;
+    ctx.fillStyle=cs[0];rrect(ctx,-8*u,-50*u,7*u,5*u,1.5*u);ctx.fill();
+    ctx.fillStyle=cs[1];rrect(ctx,1*u,-45*u,6*u,4*u,1.5*u);ctx.fill();
+    ctx.fillStyle=cs[2];rrect(ctx,-6*u,-40*u,5*u,4*u,1.5*u);ctx.fill();
+    ctx.fillStyle=cs[1];rrect(ctx,3*u,-52*u,4*u,4*u,1.5*u);ctx.fill();
+  }
+  ctx.fillStyle=sk.belt;ctx.fillRect(-10*u,-30*u,20*u,4*u);
+  ctx.fillStyle=sk.buckle;ctx.fillRect(-2.6*u,-30.6*u,5.2*u,5.2*u);
+  ctx.fillStyle=sk.body;
+  rrect(ctx,-13.5*u,-52*u,4.5*u,14*u,2.2*u);ctx.fill();
+  rrect(ctx,5*u,-50*u,11*u,5*u,2.2*u);ctx.fill();
+  ctx.fillStyle=sk.tone;
+  rrect(ctx,14*u,-51*u,5.5*u,6.5*u,2.2*u);ctx.fill();
+  ctx.fillStyle='#8d6e63';rrect(ctx,12*u,-49*u,20*u,3.2*u,1.6*u);ctx.fill();
+  ctx.fillStyle='#6d4c41';ctx.fillRect(15*u,-45.5*u,3.5*u,6*u);
+  if(fire>0){
+    ctx.save();ctx.globalAlpha=Math.min(1,fire)*0.55;
+    ctx.shadowColor='#fff176';ctx.shadowBlur=14*u;ctx.fillStyle='#fff176';
+    ctx.beginPath();ctx.arc(33.5*u,-47.4*u,6*u,0,7);ctx.fill();
+    ctx.restore();
+  }
+  star(ctx,33.5*u,-47.4*u,5.5*u+fire*1.6*u,'#ffd54f');
+  ctx.fillStyle=sk.tone;
+  rrect(ctx,-10*u,-74*u,20*u,20*u,5*u);ctx.fill();
+  ctx.fillStyle='#2b2b2b';
+  if(blink){ctx.fillRect(-5.5*u,-66.5*u,4*u,1.4*u);ctx.fillRect(2*u,-66.5*u,4*u,1.4*u);}
+  else{ctx.beginPath();ctx.arc(-3.5*u,-66*u,1.9*u,0,7);ctx.arc(4*u,-66*u,1.9*u,0,7);ctx.fill();}
+  ctx.fillStyle='#a1503c';ctx.fillRect(-1*u,-60.5*u,5*u,1.8*u);
+  ctx.fillStyle='rgba(244,143,117,.55)';
+  ctx.beginPath();ctx.arc(-7*u,-61*u,2*u,0,7);ctx.arc(7.5*u,-61*u,2*u,0,7);ctx.fill();
+  ctx.fillStyle=sk.hatB;
+  rrect(ctx,-11*u,-79*u,22*u,5.5*u,2*u);ctx.fill();
+  ctx.fillStyle=sk.hatC;
+  rrect(ctx,-12*u,-85*u,24*u,7.5*u,3*u);ctx.fill();
+  if(sk.camo){
+    ctx.fillStyle=sk.camo[0];rrect(ctx,-10*u,-84*u,6*u,3.5*u,1.2*u);ctx.fill();
+    ctx.fillStyle=sk.camo[1];rrect(ctx,3*u,-83.5*u,6*u,3.5*u,1.2*u);ctx.fill();
+  }
+  ctx.fillStyle=sk.hatB;
+  rrect(ctx,-13*u,-74.6*u,26*u,3*u,1.5*u);ctx.fill();
+  star(ctx,0,-80.6*u,4.4*u,sk.starC);
+  ctx.restore();
+}
+
+/* ---------- 主角 2：焕宸爸爸 · 冲锋战士 ---------- */
+const BUDDY={
+  body:'#37474f', bodyDark:'#263238', leg:'#37474f', boot:'#21282c', tone:'#ffe0b2',
+  hatC:'#e53935', hatB:'#b71c1c', belt:'#21282c', buckle:'#e53935'
+};
+function drawBuddy(ctx,x,y,s,sk,t,fire){
+  const u=s/84;
+  const blink=(Math.sin(t*1.5+2)>0.985);
+  const sw=Math.sin(t*6.2)*1.6*u;                 // 冲锋步伐：比焕宸迈得更急
+  const liftL=Math.max(0,Math.sin(t*6.2))*3*u, liftR=Math.max(0,-Math.sin(t*6.2))*3*u;
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.22)';
+  ctx.beginPath();ctx.ellipse(0,1,19*u,4*u,0,0,7);ctx.fill();
+  /* 粗腿 + 军靴 */
+  ctx.fillStyle=sk.leg;
+  rrect(ctx,-11*u,-25*u,9*u,21*u-liftL,3*u);ctx.fill();
+  rrect(ctx,2*u,-25*u,9*u,21*u-liftR,3*u);ctx.fill();
+  ctx.fillStyle=sk.boot;
+  rrect(ctx,-12*u,-5.5*u-liftL,10.5*u,5.5*u,2.2*u);ctx.fill();
+  rrect(ctx,1.5*u,-5.5*u-liftR,10.5*u,5.5*u,2.2*u);ctx.fill();
+  /* 宽肩壮汉躯干（肩上两块三角肌＝一眼是大人） */
+  ctx.save();ctx.translate(sw*0.22,0);
+  ctx.fillStyle=sk.body;
+  rrect(ctx,-12*u,-56*u,24*u,32*u,6*u);ctx.fill();
+  ctx.beginPath();ctx.arc(-11*u,-52*u,4.6*u,0,7);ctx.arc(11*u,-52*u,4.6*u,0,7);ctx.fill();
+  ctx.fillStyle=sk.bodyDark;                      // 战术背心
+  rrect(ctx,-11*u,-54*u,22*u,15*u,4.5*u);ctx.fill();
+  ctx.fillStyle='#e53935';rrect(ctx,-3.5*u,-46.5*u,7*u,6.5*u,1.6*u);ctx.fill();   // 胸口红弹匣袋
+  ctx.fillStyle=sk.belt;ctx.fillRect(-12*u,-30.5*u,24*u,4.2*u);
+  ctx.fillStyle=sk.buckle;ctx.fillRect(-2.5*u,-31.2*u,5*u,5.6*u);
+  /* 左臂握拳垂下（比焕宸粗一圈） */
+  ctx.fillStyle=sk.body;
+  rrect(ctx,-16.5*u,-53*u,6.5*u,17*u,3*u);ctx.fill();
+  ctx.fillStyle=sk.tone;
+  ctx.beginPath();ctx.arc(-13*u,-34.5*u,3.8*u,0,7);ctx.fill();
+  /* 右臂平端冲锋枪 */
+  ctx.fillStyle=sk.body;
+  rrect(ctx,8*u,-50.5*u,13*u,5.6*u,2.6*u);ctx.fill();
+  ctx.fillStyle=sk.tone;
+  rrect(ctx,19.5*u,-51.5*u,5.4*u,6.8*u,2.2*u);ctx.fill();
+  ctx.fillStyle='#455a64';rrect(ctx,16*u,-50.5*u,17*u,5.6*u,2*u);ctx.fill();      // 枪身
+  ctx.fillStyle='#263238';rrect(ctx,20.5*u,-45*u,5.2*u,7.5*u,1.5*u);ctx.fill();   // 弹匣朝下
+  ctx.fillStyle='#78909c';ctx.fillRect(33*u,-49.4*u,6.5*u,3.2*u);                 // 枪管
+  if(fire>0){
+    ctx.save();ctx.globalAlpha=Math.min(1,fire)*0.6;
+    ctx.shadowColor='#ff8a80';ctx.shadowBlur=14*u;ctx.fillStyle='#ff8a80';
+    ctx.beginPath();ctx.arc(40.5*u,-47.8*u,5.6*u,0,7);ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  /* 头（方脸 + 山羊胡 + 红头巾＝爸爸的标志） */
+  ctx.save();ctx.translate(sw*0.35,0);
+  ctx.fillStyle=sk.tone;
+  rrect(ctx,-10.5*u,-75*u,21*u,20*u,6*u);ctx.fill();
+  ctx.fillStyle='rgba(244,143,117,.5)';
+  ctx.beginPath();ctx.arc(-7.3*u,-61*u,2.2*u,0,7);ctx.arc(8*u,-61*u,2.2*u,0,7);ctx.fill();
+  ctx.fillStyle='#2b2b2b';
+  if(blink){ctx.fillRect(-5.8*u,-66.5*u,4.2*u,1.5*u);ctx.fillRect(2*u,-66.5*u,4.2*u,1.5*u);}
+  else{ctx.beginPath();ctx.arc(-3.6*u,-66*u,2*u,0,7);ctx.arc(4.2*u,-66*u,2*u,0,7);ctx.fill();}
+  /* 笑嘴 + 山羊胡 */
+  ctx.fillStyle='#a1503c';
+  ctx.beginPath();ctx.arc(0.5*u,-59.5*u,3.4*u,0.15*Math.PI,0.85*Math.PI);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff';ctx.fillRect(-1.2*u,-58.6*u,3.2*u,1.2*u);
+  ctx.fillStyle='#5d4037';
+  ctx.beginPath();ctx.moveTo(-2.4*u,-56.3*u);ctx.lineTo(4*u,-56.3*u);ctx.lineTo(0.8*u,-52.6*u);ctx.closePath();ctx.fill();
+  /* 红头巾（束发带 + 脑后飘带） */
+  ctx.fillStyle=sk.hatC;
+  rrect(ctx,-11.5*u,-80*u,23*u,8*u,3.4*u);ctx.fill();
+  rrect(ctx,9*u,-77.5*u,9.5*u,4.2*u,2*u);ctx.fill();
+  ctx.fillStyle=sk.hatB;
+  rrect(ctx,-12.5*u,-74.4*u,25*u,3.2*u,1.6*u);ctx.fill();
+  ctx.restore();
+  ctx.restore();
+}
+const CHARS={
+  thin:{name:'焕宸 · 迷彩小战士',voice:'迷彩小战士，焕宸',sk:HERO,draw:drawSoldier},
+  fat:{name:'焕宸爸爸 · 冲锋战士',voice:'冲锋战士，焕宸爸爸',sk:BUDDY,draw:drawBuddy}
+};
+
+/* =========================================================
+   4.12 衣服层：三套皮肤（山谷游侠 A／裂谷星铠 B／星核机甲 C）
+   从「我的末日-新主角装扮-三版挑选.html」逐字移植，只改接口：
+   · 签名统一成 (ctx,x,y,s,sk,t,fire)，和 CHARS[*].draw 一模一样；
+   · sk 不接色板——每套的配色画在函数内部（整身重绘，不是换色层）；
+   · 挑选页的 rig(t,act) 换成 rigRun(t,fire)：主游戏永远按走路节拍动，
+     火光由第 7 参 fire 驱动（同 drawSoldier 的 h.fire 口径）；
+   · 挑选页里 RM?静态:动画 的三元一律取动画分支。
+   纯外观：数值、枪、弹道全都不碰，衣服只给焕宸穿，爸爸保持原造型。
+   ========================================================= */
+function ell(ctx,x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,7);ctx.fill();}
+function rigRun(t,fire){
+  const R={bob:-Math.abs(Math.sin(t*7.4))*2.4,
+    liftL:Math.max(0,Math.sin(t*7.4))*4.2,liftR:Math.max(0,-Math.sin(t*7.4))*4.2,
+    sway:1,fire:fire||0,blink:Math.sin(t*1.6+1)>0.985};
+  R.bob-=R.fire*1.2;
+  return R;
+}
+function eyes(ctx,u,R){
+  ctx.fillStyle='#2b2b2b';
+  if(R.blink){ctx.fillRect(-5.5*u,-66.5*u,4*u,1.4*u);ctx.fillRect(2*u,-66.5*u,4*u,1.4*u);}
+  else{ell(ctx,-3.5*u,-66*u,1.9*u,1.9*u);ell(ctx,4*u,-66*u,1.9*u,1.9*u);}
+}
+function blush(ctx,u){
+  ctx.fillStyle='rgba(244,143,117,.55)';
+  ell(ctx,-7*u,-61*u,2*u,2*u);ell(ctx,7.5*u,-61*u,2*u,2*u);
+}
+function smile(ctx,u){
+  ctx.strokeStyle='#a1503c';ctx.lineWidth=1.6*u;ctx.lineCap='round';
+  ctx.beginPath();ctx.arc(1.2*u,-62*u,3.4*u,Math.PI*0.16,Math.PI*0.84);ctx.stroke();
+}
+function gun(ctx,u,R,c1,c2){
+  ctx.fillStyle=c1;rrect(ctx,12*u,-49*u,20*u,3.2*u,1.6*u);ctx.fill();
+  ctx.fillStyle=c2;ctx.fillRect(15*u,-45.5*u,3.5*u,6*u);
+  const f=R.fire;
+  if(f>0){
+    ctx.save();ctx.globalAlpha=Math.min(1,f)*0.55;
+    ctx.shadowColor='#fff176';ctx.shadowBlur=14*u;ctx.fillStyle='#fff176';
+    ell(ctx,33.5*u,-47.4*u,6*u,6*u);ctx.restore();
+  }
+  star(ctx,33.5*u,-47.4*u,5.5*u+f*1.6*u,'#ffd54f');
+}
+function arms(ctx,u,bodyC,toneC){
+  ctx.fillStyle=bodyC;rrect(ctx,-13.5*u,-52*u,4.5*u,14*u,2.2*u);ctx.fill();
+  rrect(ctx,5*u,-50*u,11*u,5*u,2.2*u);ctx.fill();
+  ctx.fillStyle=toneC;rrect(ctx,14*u,-51*u,5.5*u,6.5*u,2.2*u);ctx.fill();
+}
+
+/* ---------- A 版：山谷游侠（灰绿斗篷 + 护目镜） ---------- */
+const RA={cloak:'#6b7f63',cloakDark:'#4f6152',body:'#7d8f6b',bodyDark:'#5d6f4f',
+  leg:'#5d6f4f',boot:'#4e342e',leather:'#4e342e',leatherLt:'#6d4c41',
+  cream:'#d7c9a7',tone:'#ffe0b2',hair:'#4a3728',strap:'#2f3b42',lens:'#7ee8ff'};
+function drawRanger(ctx,x,y,s,sk,t,fire){
+  var u=s/84,R=rigRun(t,fire);
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.25)';ell(ctx,0,1,15*u,3.4*u);
+  ctx.translate(0,R.bob*u);
+  /* 斗篷（画在身体后面，下摆到大腿，腿和靴子要露出来） */
+  var sw=3.2+R.sway*2.4;
+  var hem=-sw*u;
+  ctx.fillStyle=RA.cloakDark;
+  ctx.beginPath();
+  ctx.moveTo(-8*u,-54*u);
+  ctx.bezierCurveTo(-15.5*u,-48*u,-16.5*u,-36*u,-13.5*u+hem,-25*u);
+  ctx.quadraticCurveTo(-6*u+hem,-21*u,0,-25.5*u+hem*0.4);
+  ctx.quadraticCurveTo(6.5*u,-28.5*u,10*u+hem*0.5,-31*u);
+  ctx.bezierCurveTo(11*u,-40*u,9.5*u,-49*u,8*u,-54*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=RA.cloak;
+  ctx.beginPath();
+  ctx.moveTo(-7.5*u,-54*u);
+  ctx.bezierCurveTo(-14.5*u,-48.5*u,-15.5*u,-37.5*u,-12.5*u+hem,-27*u);
+  ctx.quadraticCurveTo(-5.5*u+hem,-23.5*u,0.5*u,-27.5*u+hem*0.4);
+  ctx.quadraticCurveTo(6*u,-30.5*u,9.2*u+hem*0.5,-32.5*u);
+  ctx.bezierCurveTo(10*u,-41*u,9*u,-49*u,7.5*u,-54*u);
+  ctx.closePath();ctx.fill();
+  /* 下摆深色边 + 米色缝线 */
+  ctx.strokeStyle=RA.cloakDark;ctx.lineWidth=2.6*u;ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-12.5*u+hem,-27*u);
+  ctx.quadraticCurveTo(-5.5*u+hem,-23.5*u,0.5*u,-27.5*u+hem*0.4);
+  ctx.quadraticCurveTo(6*u,-30.5*u,9.2*u+hem*0.5,-32.5*u);
+  ctx.stroke();
+  ctx.strokeStyle=RA.cream;ctx.lineWidth=1*u;ctx.setLineDash([2.4*u,2.2*u]);
+  ctx.beginPath();
+  ctx.moveTo(-11.5*u+hem,-30.5*u);
+  ctx.quadraticCurveTo(-5*u+hem,-27*u,0.5*u,-31*u+hem*0.4);
+  ctx.quadraticCurveTo(5.8*u,-33.8*u,8.8*u+hem*0.5,-35.8*u);
+  ctx.stroke();ctx.setLineDash([]);
+  /* 颈后卷起的兜帽 */
+  ctx.fillStyle=RA.cloakDark;rrect(ctx,-8.5*u,-58.5*u,17*u,6.5*u,3*u);ctx.fill();
+  ctx.fillStyle=RA.cloak;rrect(ctx,-8.5*u,-58.5*u,17*u,3.2*u,1.6*u);ctx.fill();
+  /* 腿、靴 */
+  ctx.fillStyle=RA.leg;
+  rrect(ctx,-9*u,-24*u,7*u,20*u-R.liftL*u,2.5*u);ctx.fill();
+  rrect(ctx,2*u,-24*u,7*u,20*u-R.liftR*u,2.5*u);ctx.fill();
+  ctx.fillStyle=RA.cream;
+  rrect(ctx,-9*u,-15*u-R.liftL*u,7*u,2.6*u,1.2*u);ctx.fill();
+  rrect(ctx,2*u,-15*u-R.liftR*u,7*u,2.6*u,1.2*u);ctx.fill();
+  ctx.fillStyle=RA.boot;
+  rrect(ctx,-10*u,-5*u-R.liftL*u,9*u,5*u,2*u);ctx.fill();
+  rrect(ctx,1*u,-5*u-R.liftR*u,9*u,5*u,2*u);ctx.fill();
+  /* 上身 */
+  ctx.fillStyle=RA.body;rrect(ctx,-10*u,-54*u,20*u,31*u,4*u);ctx.fill();
+  ctx.fillStyle=RA.bodyDark;rrect(ctx,-10*u,-32*u,20*u,9*u,3*u);ctx.fill();
+  /* 胸前星扣 */
+  star(ctx,0,-49.5*u,3.4*u,'#ffd54f');
+  /* 皮质斜背带 + 胯部皮袋 */
+  ctx.strokeStyle=RA.leather;ctx.lineWidth=3*u;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-7.5*u,-50*u);ctx.lineTo(6.5*u,-31*u);ctx.stroke();
+  ctx.fillStyle=RA.leatherLt;rrect(ctx,3.5*u,-33*u,7.5*u,6.5*u,2*u);ctx.fill();
+  ctx.fillStyle=RA.leather;rrect(ctx,3.5*u,-33*u,7.5*u,2.4*u,1.2*u);ctx.fill();
+  /* 腰带 */
+  ctx.fillStyle=RA.leather;ctx.fillRect(-10*u,-30.5*u,20*u,4.2*u);
+  ctx.fillStyle='#c0a060';ctx.fillRect(-2.6*u,-31*u,5.2*u,5.2*u);
+  /* 肩上的叶子 */
+  ctx.save();ctx.translate(-10.5*u,-55*u);ctx.rotate(-0.5);
+  ctx.fillStyle='#7cb342';ell(ctx,0,0,2.2*u,4*u);
+  ctx.strokeStyle='#558b2f';ctx.lineWidth=0.8*u;
+  ctx.beginPath();ctx.moveTo(0,-3.6*u);ctx.lineTo(0,3.6*u);ctx.stroke();ctx.restore();
+  /* 手臂与枪 */
+  arms(ctx,u,RA.cloak,RA.tone);
+  gun(ctx,u,R,'#8d6e63','#6d4c41');
+  /* 头 */
+  ctx.fillStyle=RA.tone;rrect(ctx,-10*u,-74*u,20*u,20*u,5*u);ctx.fill();
+  /* 头发（不戴军帽） */
+  ctx.fillStyle=RA.hair;rrect(ctx,-11*u,-80.5*u,22*u,10.5*u,5*u);ctx.fill();
+  ctx.fillStyle='#3d2d21';rrect(ctx,-11*u,-73.5*u,3.4*u,4.5*u,1.6*u);ctx.fill();
+  rrect(ctx,7.6*u,-73.5*u,3.4*u,4.5*u,1.6*u);ctx.fill();
+  /* 护目镜推在额头 */
+  ctx.fillStyle=RA.strap;rrect(ctx,-11.6*u,-76.5*u,23.2*u,4.4*u,2*u);ctx.fill();
+  var gl=Math.sin(t*1.3);
+  ctx.fillStyle='#243038';ell(ctx,-5*u,-74.6*u,3.9*u,3.9*u);ell(ctx,5*u,-74.6*u,3.9*u,3.9*u);
+  ctx.fillStyle=RA.lens;ell(ctx,-5*u,-74.6*u,3.1*u,3.1*u);ell(ctx,5*u,-74.6*u,3.1*u,3.1*u);
+  ctx.fillStyle='rgba(255,255,255,.85)';
+  ell(ctx,-5*u+gl*1.3*u,-75.6*u,1*u,1.5*u);ell(ctx,5*u+gl*1.3*u,-75.6*u,1*u,1.5*u);
+  /* 脸 */
+  eyes(ctx,u,R);blush(ctx,u);smile(ctx,u);
+  ctx.restore();
+}
+
+/* ---------- B 版：裂谷星铠（银色铠甲 + 发光星星 + 粉紫披风） ---------- */
+const RF={cape:'#6a3a99',capeEdge:'#ff6ea1',plate:'#cfd8e8',plateDark:'#9aa8c6',
+  inner:'#2a2f45',boot:'#232838',tone:'#ffe0b2',cyan:'#7ee8ff',star:'#ffd54f',helm:'#cfd8e8'};
+function drawRift(ctx,x,y,s,sk,t,fire){
+  var u=s/84,R=rigRun(t,fire);
+  var gp=0.55+0.45*Math.sin(t*3.1);
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.25)';ell(ctx,0,1,15*u,3.4*u);
+  ctx.translate(0,R.bob*u);
+  /* 能量披风（下摆到膝盖上方，小腿和靴子露出来） */
+  var sw=2.6+R.sway*2, hem=-sw*u;
+  ctx.fillStyle='#3f1f63';
+  ctx.beginPath();
+  ctx.moveTo(-8.6*u,-53*u);
+  ctx.bezierCurveTo(-15*u,-42*u,-16*u,-28*u,-12.4*u+hem,-18*u);
+  ctx.quadraticCurveTo(-4.4*u+hem,-13.4*u,0.6*u,-18*u+hem*0.4);
+  ctx.quadraticCurveTo(6.5*u,-21.6*u,9.6*u+hem*0.5,-23.6*u);
+  ctx.bezierCurveTo(10.6*u,-35*u,9.4*u,-46*u,8.6*u,-53*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=RF.cape;
+  ctx.beginPath();
+  ctx.moveTo(-8*u,-53*u);
+  ctx.bezierCurveTo(-14*u,-42*u,-15*u,-26*u,-11.5*u+hem,-20*u);
+  ctx.quadraticCurveTo(-4*u+hem,-15.5*u,0.5*u,-20*u+hem*0.4);
+  ctx.quadraticCurveTo(6*u,-23.5*u,9*u+hem*0.5,-25.5*u);
+  ctx.bezierCurveTo(10*u,-34*u,9*u,-46*u,8*u,-53*u);
+  ctx.closePath();ctx.fill();
+  /* 披风上的青色星纹 */
+  ctx.globalAlpha=0.5+0.4*gp;ctx.fillStyle=RF.cyan;
+  star(ctx,-7.5*u,-38*u,1.7*u,RF.cyan);star(ctx,-4.5*u,-27*u,1.3*u,RF.cyan);
+  star(ctx,3*u,-32*u,1.4*u,RF.cyan);
+  ctx.globalAlpha=1;
+  ctx.globalAlpha=0.5+0.5*gp;ctx.fillStyle=RF.capeEdge;
+  ctx.beginPath();
+  ctx.moveTo(-11.5*u+hem,-20*u);
+  ctx.quadraticCurveTo(-4*u+hem,-15.5*u,0.5*u,-20*u+hem*0.4);
+  ctx.quadraticCurveTo(6*u,-23.5*u,9*u+hem*0.5,-25.5*u);
+  ctx.lineTo(9.6*u+hem*0.5,-28.5*u);
+  ctx.quadraticCurveTo(6*u,-26.5*u,0.4*u,-23*u+hem*0.4);
+  ctx.quadraticCurveTo(-4.4*u+hem,-18.5*u,-11*u+hem,-23*u);
+  ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  for(var i=0;i<3;i++){
+    var p=((t*0.7+i*0.33)%1);
+    ctx.globalAlpha=(1-p)*0.55;ctx.fillStyle=RF.capeEdge;
+    ell(ctx,-6*u+hem*p-i*2*u+p*3*u,-21*u-p*13*u,0.9*u,0.9*u);
+  }
+  ctx.globalAlpha=1;
+  /* 腿 */
+  ctx.fillStyle=RF.inner;
+  rrect(ctx,-9*u,-24*u,7*u,20*u-R.liftL*u,2.5*u);ctx.fill();
+  rrect(ctx,2*u,-24*u,7*u,20*u-R.liftR*u,2.5*u);ctx.fill();
+  ctx.fillStyle=RF.plateDark;
+  rrect(ctx,-9.4*u,-19*u-R.liftL*u,7.8*u,4.4*u,1.8*u);ctx.fill();
+  rrect(ctx,1.6*u,-19*u-R.liftR*u,7.8*u,4.4*u,1.8*u);ctx.fill();
+  ctx.fillStyle=RF.boot;
+  rrect(ctx,-10*u,-5*u-R.liftL*u,9*u,5*u,2*u);ctx.fill();
+  rrect(ctx,1*u,-5*u-R.liftR*u,9*u,5*u,2*u);ctx.fill();
+  ctx.fillStyle=RF.cyan;ctx.globalAlpha=0.55+0.3*gp;
+  ctx.fillRect(-10*u,-6.6*u-R.liftL*u,9*u,1.1*u);
+  ctx.fillRect(1*u,-6.6*u-R.liftR*u,9*u,1.1*u);
+  ctx.globalAlpha=1;
+  /* 胸甲 */
+  ctx.fillStyle=RF.plate;rrect(ctx,-10.5*u,-54*u,21*u,31*u,4*u);ctx.fill();
+  ctx.fillStyle=RF.plateDark;rrect(ctx,6*u,-53*u,4.5*u,29*u,2.4*u);ctx.fill();
+  ctx.fillStyle=RF.inner;rrect(ctx,-10.5*u,-32*u,21*u,9*u,3*u);ctx.fill();
+  /* 甲缝青光 */
+  ctx.fillStyle=RF.cyan;ctx.globalAlpha=0.3+0.5*gp;
+  ctx.fillRect(-8*u,-44*u,16*u,1.3*u);
+  ctx.fillRect(-8*u,-38.5*u,16*u,1.3*u);
+  ctx.fillRect(-10.5*u,-31.5*u,21*u,1.6*u);
+  ctx.globalAlpha=1;
+  /* 腰带 */
+  ctx.fillStyle=RF.boot;ctx.fillRect(-10.5*u,-30*u,21*u,4.2*u);
+  ctx.fillStyle=RF.capeEdge;ctx.fillRect(-2.8*u,-30.6*u,5.6*u,5.4*u);
+  /* 胸口大星徽 */
+  ctx.save();ctx.shadowColor=RF.cyan;ctx.shadowBlur=10*u*gp;ctx.fillStyle=RF.cyan;
+  ell(ctx,0,-45*u,7.6*u+gp*u,7.6*u+gp*u);ctx.restore();
+  ctx.fillStyle='#2b3350';ell(ctx,0,-45*u,6.4*u,6.4*u);
+  star(ctx,0,-45*u,5.6*u+gp*0.7*u,RF.star);
+  /* 肩甲 */
+  ctx.fillStyle=RF.plateDark;
+  rrect(ctx,-16*u,-55*u,7.5*u,7.5*u,2.6*u);ctx.fill();
+  rrect(ctx,8.5*u,-55*u,7.5*u,7.5*u,2.6*u);ctx.fill();
+  ctx.fillStyle=RF.cyan;ctx.globalAlpha=0.45+0.4*gp;
+  rrect(ctx,-16*u,-55*u,7.5*u,1.8*u,0.9*u);ctx.fill();
+  rrect(ctx,8.5*u,-55*u,7.5*u,1.8*u,0.9*u);ctx.fill();
+  ctx.globalAlpha=1;
+  /* 手臂与枪 */
+  ctx.fillStyle=RF.plate;rrect(ctx,-13.5*u,-50*u,4.6*u,13*u,2.2*u);ctx.fill();
+  rrect(ctx,5*u,-50*u,11*u,5*u,2.2*u);ctx.fill();
+  ctx.fillStyle=RF.tone;rrect(ctx,14*u,-51*u,5.5*u,6.5*u,2.2*u);ctx.fill();
+  gun(ctx,u,R,'#5c6b8a','#3d4763');
+  if(R.fire>0.2){
+    ctx.globalAlpha=R.fire;star(ctx,39*u,-44*u,2.2*u,'#fff59d');
+    star(ctx,36*u,-51.5*u,1.8*u,'#fff59d');ctx.globalAlpha=1;
+  }
+  /* 头与脸 */
+  ctx.fillStyle=RF.tone;rrect(ctx,-10*u,-74*u,20*u,20*u,5*u);ctx.fill();
+  eyes(ctx,u,R);blush(ctx,u);smile(ctx,u);
+  /* 头盔（宽扁圆顶，只压住头顶，露出眼睛和脸） */
+  ctx.fillStyle=RF.helm;rrect(ctx,-12*u,-81*u,24*u,10.6*u,5.2*u);ctx.fill();
+  ctx.fillStyle=RF.plateDark;rrect(ctx,6.2*u,-80*u,5.8*u,9.6*u,2.9*u);ctx.fill();
+  /* 两侧颊甲 */
+  ctx.fillStyle=RF.plateDark;
+  rrect(ctx,-11.8*u,-71.6*u,3.2*u,11*u,1.6*u);ctx.fill();
+  rrect(ctx,8.6*u,-71.6*u,3.2*u,11*u,1.6*u);ctx.fill();
+  ctx.fillStyle='#2b3350';rrect(ctx,-11.6*u,-73*u,23.2*u,2.6*u,1.3*u);ctx.fill();
+  ctx.fillStyle=RF.cyan;ctx.globalAlpha=0.6+0.4*gp;
+  rrect(ctx,-10.2*u,-75.4*u,20.4*u,1.9*u,0.95*u);ctx.fill();ctx.globalAlpha=1;
+  /* 顶冠（三角鳍） + 额前小星 */
+  ctx.fillStyle=RF.capeEdge;
+  ctx.beginPath();ctx.moveTo(-3.4*u,-80.4*u);ctx.lineTo(0,-88.8*u);ctx.lineTo(3.4*u,-80.4*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=RF.plate;rrect(ctx,-1.4*u,-82.4*u,2.8*u,2*u,1*u);ctx.fill();
+  star(ctx,0,-77.8*u,2.8*u,RF.star);
+  ctx.restore();
+}
+
+/* ---------- C 版：星核机甲（银灰机甲 + 胸口反应堆 + 右臂臂炮） ---------- */
+const MC={shell:'#e3e9f5',shellLt:'#f5f8ff',shellDark:'#aab5cd',metal:'#39415a',dark:'#262c3e',
+  cyan:'#5ff0ff',cyanDeep:'#0b1a24',orange:'#ff8a3c',tone:'#ffe0b2',star:'#ffd54f'};
+function drawMecha(ctx,x,y,s,sk,t,fire){
+  var u=s/84,R=rigRun(t,fire);
+  var gp=0.55+0.45*Math.sin(t*3.4);
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.25)';ell(ctx,0,1,16*u,3.6*u);
+  ctx.translate(0,R.bob*u);
+  /* 背后背包（推进器喷口与尾焰画在手臂之上，见下方） */
+  var jl=12+4.5*Math.abs(Math.sin(t*11));
+  var fa=0.6+0.4*Math.sin(t*14);
+  ctx.fillStyle=MC.metal;
+  rrect(ctx,-17.5*u,-66*u,7.5*u,17*u,2.8*u);ctx.fill();
+  rrect(ctx,10*u,-66*u,7.5*u,17*u,2.8*u);ctx.fill();
+  ctx.fillStyle=MC.dark;
+  rrect(ctx,-16.6*u,-52*u,5.8*u,3.4*u,1.6*u);ctx.fill();
+  rrect(ctx,10.8*u,-52*u,5.8*u,3.4*u,1.6*u);ctx.fill();
+  ctx.fillStyle=MC.orange;
+  rrect(ctx,-16.6*u,-65.2*u,5.8*u,2.2*u,1.1*u);ctx.fill();
+  rrect(ctx,10.8*u,-65.2*u,5.8*u,2.2*u,1.1*u);ctx.fill();
+  ctx.globalAlpha=0.55+0.35*gp;ctx.fillStyle=MC.cyan;
+  ell(ctx,-13.7*u,-50.3*u,1.5*u,1.5*u);ell(ctx,13.7*u,-50.3*u,1.5*u,1.5*u);
+  ctx.globalAlpha=1;
+  /* 机械腿：深枪灰 + 亮银膝甲 + 方块重靴 + 青色靴底光 */
+  ctx.fillStyle=MC.metal;
+  rrect(ctx,-9.5*u,-26*u,7.5*u,21*u-R.liftL*u,2.6*u);ctx.fill();
+  rrect(ctx,2*u,-26*u,7.5*u,21*u-R.liftR*u,2.6*u);ctx.fill();
+  ctx.fillStyle=MC.shell;
+  rrect(ctx,-10.2*u,-22*u-R.liftL*u,8.8*u,5.6*u,2*u);ctx.fill();
+  rrect(ctx,1.4*u,-22*u-R.liftR*u,8.8*u,5.6*u,2*u);ctx.fill();
+  ctx.fillStyle=MC.metal;
+  rrect(ctx,-8.4*u,-33.5*u,5.2*u,9*u,2*u);ctx.fill();
+  rrect(ctx,3.2*u,-33.5*u,5.2*u,9*u,2*u);ctx.fill();
+  ctx.fillStyle=MC.dark;
+  rrect(ctx,-12*u,-7*u-R.liftL*u,11*u,7*u,2.4*u);ctx.fill();
+  rrect(ctx,1*u,-7*u-R.liftR*u,11*u,7*u,2.4*u);ctx.fill();
+  ctx.fillStyle=MC.shell;
+  rrect(ctx,-12*u,-7*u-R.liftL*u,11*u,3.2*u,1.6*u);ctx.fill();
+  rrect(ctx,1*u,-7*u-R.liftR*u,11*u,3.2*u,1.6*u);ctx.fill();
+  ctx.globalAlpha=0.5+0.4*gp;ctx.fillStyle=MC.cyan;
+  rrect(ctx,-11.2*u,-2.2*u-R.liftL*u,9.4*u,1.6*u,0.8*u);ctx.fill();
+  rrect(ctx,1.8*u,-2.2*u-R.liftR*u,9.4*u,1.6*u,0.8*u);ctx.fill();
+  ctx.globalAlpha=1;
+  /* 躯干（比 A/B 更宽更方） */
+  ctx.fillStyle=MC.shell;rrect(ctx,-12.5*u,-56*u,25*u,32*u,4.6*u);ctx.fill();
+  ctx.fillStyle=MC.shellDark;rrect(ctx,6.6*u,-54*u,5.6*u,28*u,2.6*u);ctx.fill();
+  ctx.fillStyle=MC.metal;rrect(ctx,-9*u,-34*u,18*u,8*u,2.6*u);ctx.fill();
+  /* 腰线警示橙 */
+  ctx.fillStyle=MC.orange;rrect(ctx,-11.8*u,-38.6*u,23.6*u,2.2*u,1.1*u);ctx.fill();
+  /* 胸口反应堆核心 */
+  ctx.save();ctx.shadowColor=MC.cyan;ctx.shadowBlur=13*u*gp;
+  ctx.fillStyle=MC.dark;ell(ctx,0,-47*u,6.2*u,6.2*u);ctx.restore();
+  ctx.strokeStyle=MC.cyan;ctx.lineWidth=1.9*u;ctx.globalAlpha=0.65+0.35*gp;
+  ctx.beginPath();ctx.arc(0,-47*u,6.2*u,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+  ctx.fillStyle=MC.cyanDeep;ell(ctx,0,-47*u,4.1*u,4.1*u);
+  ctx.globalAlpha=0.5+0.5*gp;ctx.fillStyle=MC.cyan;ell(ctx,0,-47*u,2.9*u,2.9*u);ctx.globalAlpha=1;
+  star(ctx,0,-47*u,2.3*u+gp*0.7*u,'#eafcff');
+  /* 肩甲（大方块 + 亮面 + 橙色警示条） */
+  ctx.fillStyle=MC.shell;
+  rrect(ctx,-19.4*u,-58.8*u,10.4*u,10.4*u,3.4*u);ctx.fill();
+  rrect(ctx,9*u,-58.8*u,10.4*u,10.4*u,3.4*u);ctx.fill();
+  ctx.fillStyle=MC.shellLt;
+  rrect(ctx,-18.6*u,-58*u,8.8*u,3.4*u,1.7*u);ctx.fill();
+  rrect(ctx,9.8*u,-58*u,8.8*u,3.4*u,1.7*u);ctx.fill();
+  ctx.fillStyle=MC.orange;
+  rrect(ctx,-17.8*u,-53*u,7.2*u,2.2*u,1.1*u);ctx.fill();
+  rrect(ctx,10.6*u,-53*u,7.2*u,2.2*u,1.1*u);ctx.fill();
+  /* 左臂（机械拳） */
+  ctx.fillStyle=MC.metal;rrect(ctx,-16.8*u,-49*u,6.6*u,14*u,2.4*u);ctx.fill();
+  ctx.fillStyle=MC.shell;rrect(ctx,-17.2*u,-36.5*u,7.2*u,6.4*u,2.4*u);ctx.fill();
+  /* 右臂＝臂炮（不开手里那把枪） */
+  ctx.fillStyle=MC.metal;rrect(ctx,9.6*u,-49.5*u,6.6*u,9*u,2.4*u);ctx.fill();
+  ctx.fillStyle=MC.shell;rrect(ctx,7*u,-53*u,20.5*u,9.4*u,3*u);ctx.fill();
+  ctx.fillStyle=MC.shellLt;rrect(ctx,8.6*u,-52*u,17*u,2.8*u,1.4*u);ctx.fill();
+  ctx.fillStyle=MC.orange;rrect(ctx,13.2*u,-52.6*u,3*u,8.6*u,1.4*u);ctx.fill();
+  ctx.fillStyle=MC.dark;rrect(ctx,24.6*u,-52.2*u,4.4*u,8*u,2.2*u);ctx.fill();
+  ctx.globalAlpha=0.45+0.35*gp;ctx.fillStyle=MC.cyan;
+  ell(ctx,29.2*u,-48.2*u,2.3*u,3.2*u);ctx.globalAlpha=1;
+  var mf=R.fire;
+  if(mf>0){
+    ctx.save();ctx.globalAlpha=Math.min(1,mf)*0.6;
+    ctx.shadowColor=MC.cyan;ctx.shadowBlur=16*u;ctx.fillStyle='#dffcff';
+    ell(ctx,29.6*u,-48.2*u,6.6*u,6.6*u);ctx.restore();
+  }
+  star(ctx,29.6*u,-48.2*u,5.5*u+mf*1.8*u,MC.star);
+  /* 肩下推进器喷口 + 尾焰（画在手臂之上，走路时往下喷） */
+  for(var sd=-1;sd<=1;sd+=2){
+    ctx.fillStyle=MC.metal;
+    rrect(ctx,(sd<0?-25.4:19.8)*u,-46.8*u,5.6*u,3.6*u,1.5*u);ctx.fill();
+    ctx.fillStyle=MC.dark;
+    rrect(ctx,(sd<0?-24.4:20.6)*u,-45.8*u,3.8*u,2.4*u,1.1*u);ctx.fill();
+    ctx.globalAlpha=fa*0.8;ctx.fillStyle=MC.orange;
+    ctx.beginPath();ctx.moveTo(sd*20.4*u,-44.6*u);ctx.lineTo(sd*24.8*u,-44.6*u);
+    ctx.lineTo(sd*23.8*u,-44.6*u+jl*u);ctx.lineTo(sd*21.2*u,-44.6*u+jl*0.6*u);
+    ctx.closePath();ctx.fill();
+    ctx.globalAlpha=fa;ctx.fillStyle='#ffec62';
+    ctx.beginPath();ctx.moveTo(sd*21*u,-44.6*u);ctx.lineTo(sd*24.2*u,-44.6*u);
+    ctx.lineTo(sd*23.2*u,-44.6*u+jl*0.6*u);ctx.lineTo(sd*21.8*u,-44.6*u+jl*0.3*u);
+    ctx.closePath();ctx.fill();
+    ctx.globalAlpha=fa*0.95;ctx.fillStyle=MC.cyan;
+    ctx.beginPath();ctx.moveTo(sd*21.6*u,-44.6*u);ctx.lineTo(sd*23.6*u,-44.6*u);
+    ctx.lineTo(sd*22.6*u,-44.6*u+jl*0.3*u);ctx.closePath();ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  /* 头（先画焕宸的脸，再压头盔和面罩） */
+  ctx.fillStyle=MC.dark;rrect(ctx,-6*u,-57*u,12*u,4.5*u,2*u);ctx.fill();
+  ctx.fillStyle=MC.tone;rrect(ctx,-10*u,-74*u,20*u,20*u,5*u);ctx.fill();
+  ctx.fillStyle=MC.shell;rrect(ctx,-11.4*u,-80.6*u,22.8*u,12.4*u,5.4*u);ctx.fill();
+  ctx.fillStyle=MC.shellDark;rrect(ctx,6.2*u,-80*u,5.2*u,11.4*u,2.4*u);ctx.fill();
+  ctx.fillStyle=MC.metal;
+  rrect(ctx,-13.8*u,-77.5*u,3*u,8.6*u,1.4*u);ctx.fill();
+  rrect(ctx,10.8*u,-77.5*u,3*u,8.6*u,1.4*u);ctx.fill();
+  ctx.globalAlpha=0.6+0.4*gp;ctx.fillStyle=MC.cyan;
+  ell(ctx,-12.3*u,-73.2*u,1.1*u,1.1*u);ell(ctx,12.3*u,-73.2*u,1.1*u,1.1*u);ctx.globalAlpha=1;
+  /* 面罩（深色底 + 眼睛 + 半透青光玻璃） */
+  ctx.fillStyle=MC.dark;rrect(ctx,-10.4*u,-69.8*u,20.8*u,7.6*u,3*u);ctx.fill();
+  eyes(ctx,u,R);
+  ctx.globalAlpha=0.3+0.16*gp;ctx.fillStyle=MC.cyan;
+  rrect(ctx,-10.4*u,-69.8*u,20.8*u,7.6*u,3*u);ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle=MC.cyan;ctx.lineWidth=1.2*u;ctx.globalAlpha=0.55+0.35*gp;
+  rrect(ctx,-10.4*u,-69.8*u,20.8*u,7.6*u,3*u);ctx.stroke();ctx.globalAlpha=1;
+  /* 两侧颊甲 + 头顶橙色鳍冠 */
+  ctx.fillStyle=MC.shellDark;
+  rrect(ctx,-11.6*u,-68*u,2.8*u,8*u,1.4*u);ctx.fill();
+  rrect(ctx,8.8*u,-68*u,2.8*u,8*u,1.4*u);ctx.fill();
+  ctx.fillStyle=MC.orange;
+  ctx.beginPath();ctx.moveTo(-3.4*u,-80*u);ctx.lineTo(0,-87.6*u);ctx.lineTo(3.4*u,-80*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=MC.shell;rrect(ctx,-1.5*u,-82*u,3*u,2.2*u,1*u);ctx.fill();
+  blush(ctx,u);smile(ctx,u);
+  ctx.restore();
+}
+
+/* ---------- D 版：末日王铠（第四篇章「世界尽头的王座」通关奖励） ----------
+   紫黑王袍 + 赤金三尖冠：把打掉的末日总王披在身上。胸口那颗菱形红宝石和总王冠心
+   同色（#ff2f5e＝第四章主色），冠心一颗小的跟着呼吸一明一暗。
+   高度上限：衣服 chip 是 52×60 逻辑格、脚底 y=57、u=54/84，往上只剩 88.6u，
+   所以冠尖＋金珠最高做到 87.3u（比星核机甲的鳍冠 87.6u 再矮一档，不会被切顶）。 */
+const KG={cape:'#3a0f52',capeLt:'#5b1c7e',capeDeep:'#22062f',gold:'#ffd54f',goldDeep:'#f9a825',
+  plate:'#2b2540',plateLt:'#453c66',plateDeep:'#191428',metal:'#1b1830',boot:'#241d33',
+  gem:'#ff2f5e',tone:'#ffe0b2',hair:'#3b2b20'};
+function drawKing(ctx,x,y,s,sk,t,fire){
+  var u=s/84,R=rigRun(t,fire),gp=0.55+0.45*Math.sin(t*3.4);
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle='rgba(0,0,0,.25)';ell(ctx,0,1,15.5*u,3.4*u);
+  ctx.translate(0,R.bob*u);
+  /* 王袍（画在所有东西后面）：深紫打底 + 正紫提亮，一直垂到脚踝 */
+  var sw=3.4+R.sway*2.6,hem=-sw*u;
+  ctx.fillStyle=KG.capeDeep;
+  ctx.beginPath();
+  ctx.moveTo(-8*u,-55*u);
+  ctx.bezierCurveTo(-17.5*u,-46*u,-18.5*u,-28*u,-15*u+hem,-9*u);
+  ctx.quadraticCurveTo(-6.5*u+hem,-4.5*u,1*u,-8*u+hem*0.4);
+  ctx.quadraticCurveTo(8.5*u,-12*u,12*u+hem*0.5,-20*u);
+  ctx.bezierCurveTo(13*u,-34*u,10.8*u,-48*u,8*u,-55*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=KG.cape;
+  ctx.beginPath();
+  ctx.moveTo(-7.6*u,-55*u);
+  ctx.bezierCurveTo(-16*u,-46.5*u,-17*u,-29.5*u,-13.8*u+hem,-11.5*u);
+  ctx.quadraticCurveTo(-6*u+hem,-7.5*u,0.8*u,-11*u+hem*0.4);
+  ctx.quadraticCurveTo(7.8*u,-14.5*u,11.2*u+hem*0.5,-22*u);
+  ctx.bezierCurveTo(12*u,-35*u,10*u,-48.5*u,7.6*u,-55*u);
+  ctx.closePath();ctx.fill();
+  /* 内衬亮紫：只在身后左侧露出一条，袍子才有厚度 */
+  ctx.fillStyle=KG.capeLt;
+  ctx.beginPath();
+  ctx.moveTo(-7.6*u,-54*u);
+  ctx.bezierCurveTo(-13.5*u,-46*u,-14.6*u,-34*u,-12.4*u+hem,-20*u);
+  ctx.quadraticCurveTo(-9*u+hem,-16*u,-6.5*u,-19.5*u);
+  ctx.bezierCurveTo(-7.5*u,-32*u,-8.2*u,-45*u,-6*u,-54*u);
+  ctx.closePath();ctx.fill();
+  /* 下摆一道赤金滚边 */
+  ctx.strokeStyle=KG.goldDeep;ctx.lineWidth=2.2*u;ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-13.8*u+hem,-11.5*u);
+  ctx.quadraticCurveTo(-6*u+hem,-7.5*u,0.8*u,-11*u+hem*0.4);
+  ctx.quadraticCurveTo(7.8*u,-14.5*u,11.2*u+hem*0.5,-22*u);
+  ctx.stroke();
+  /* 颈口金扣（袍子提在脖子上） */
+  ctx.fillStyle=KG.gold;rrect(ctx,-9*u,-59*u,18*u,5.5*u,2.6*u);ctx.fill();
+  ctx.fillStyle=KG.plate;rrect(ctx,-7.6*u,-58.2*u,15.2*u,2.6*u,1.3*u);ctx.fill();
+  /* 腿、铁靴（靴尖包金） */
+  ctx.fillStyle=KG.plate;
+  rrect(ctx,-9*u,-24*u,7*u,20*u-R.liftL*u,2.5*u);ctx.fill();
+  rrect(ctx,2*u,-24*u,7*u,20*u-R.liftR*u,2.5*u);ctx.fill();
+  ctx.fillStyle=KG.plateLt;
+  rrect(ctx,-9*u,-19*u-R.liftL*u,7*u,2.4*u,1.1*u);ctx.fill();
+  rrect(ctx,2*u,-19*u-R.liftR*u,7*u,2.4*u,1.1*u);ctx.fill();
+  ctx.fillStyle=KG.boot;
+  rrect(ctx,-10.2*u,-5*u-R.liftL*u,9.2*u,5*u,2*u);ctx.fill();
+  rrect(ctx,1*u,-5*u-R.liftR*u,9.2*u,5*u,2*u);ctx.fill();
+  ctx.fillStyle=KG.gold;
+  rrect(ctx,-10.2*u,-5*u-R.liftL*u,3*u,5*u,1.4*u);ctx.fill();
+  /* 胸铠：深色底 + 亮紫胸片 + 一道中缝暗槽 */
+  ctx.fillStyle=KG.plate;rrect(ctx,-10.6*u,-55*u,21.2*u,32*u,4.5*u);ctx.fill();
+  ctx.fillStyle=KG.plateLt;rrect(ctx,-10.6*u,-55*u,21.2*u,16*u,4*u);ctx.fill();
+  ctx.fillStyle=KG.plateDeep;rrect(ctx,-1.4*u,-54*u,2.8*u,23*u,1.2*u);ctx.fill();
+  /* 腰下三片战裙 */
+  ctx.fillStyle=KG.plate;
+  rrect(ctx,-10.6*u,-26*u,6.6*u,7*u,2*u);ctx.fill();
+  rrect(ctx,-3.3*u,-26*u,6.6*u,7.6*u,2*u);ctx.fill();
+  rrect(ctx,4*u,-26*u,6.6*u,7*u,2*u);ctx.fill();
+  /* 金腰带 + 带扣暗座 */
+  ctx.fillStyle=KG.goldDeep;ctx.fillRect(-10.8*u,-30.6*u,21.6*u,4.6*u);
+  ctx.fillStyle=KG.gold;ctx.fillRect(-10.8*u,-30.6*u,21.6*u,1.4*u);
+  ctx.fillStyle=KG.plateDeep;rrect(ctx,-3.4*u,-31.6*u,6.8*u,6.6*u,2*u);ctx.fill();
+  /* 胸口菱形红宝石：第四章主色，一亮一暗 */
+  ctx.save();ctx.shadowColor=KG.gem;ctx.shadowBlur=12*u*gp;ctx.fillStyle=KG.gem;
+  ctx.beginPath();ctx.moveTo(0,-49.5*u);ctx.lineTo(4.2*u,-45*u);ctx.lineTo(0,-40.5*u);ctx.lineTo(-4.2*u,-45*u);
+  ctx.closePath();ctx.fill();ctx.restore();
+  ctx.fillStyle='rgba(255,255,255,.7)';
+  ctx.beginPath();ctx.moveTo(0,-48.4*u);ctx.lineTo(2.2*u,-45.4*u);ctx.lineTo(0,-43.8*u);ctx.lineTo(-2.2*u,-45.4*u);
+  ctx.closePath();ctx.fill();
+  /* 赤金肩甲（亮金面 + 深金边 + 下沿暗条） */
+  ctx.fillStyle=KG.goldDeep;
+  rrect(ctx,-15.2*u,-56*u,7.6*u,9*u,3.4*u);ctx.fill();
+  rrect(ctx,7.6*u,-56*u,7.6*u,9*u,3.4*u);ctx.fill();
+  ctx.fillStyle=KG.gold;
+  rrect(ctx,-15.2*u,-56*u,7.6*u,4*u,2*u);ctx.fill();
+  rrect(ctx,7.6*u,-56*u,7.6*u,4*u,2*u);ctx.fill();
+  ctx.fillStyle=KG.plateDeep;
+  rrect(ctx,-14.6*u,-48.6*u,6.4*u,1.8*u,0.9*u);ctx.fill();
+  rrect(ctx,8.2*u,-48.6*u,6.4*u,1.8*u,0.9*u);ctx.fill();
+  /* 手臂与赤金枪（只换配色，火力数值不碰） */
+  arms(ctx,u,KG.plate,KG.tone);
+  gun(ctx,u,R,KG.goldDeep,KG.metal);
+  /* 头 + 头发 */
+  ctx.fillStyle=KG.tone;rrect(ctx,-10*u,-74*u,20*u,20*u,5*u);ctx.fill();
+  ctx.fillStyle=KG.hair;rrect(ctx,-11*u,-80.5*u,22*u,10.5*u,5*u);ctx.fill();
+  ctx.fillStyle='#33241b';rrect(ctx,-11*u,-73.5*u,3.4*u,4.5*u,1.6*u);ctx.fill();
+  rrect(ctx,7.6*u,-73.5*u,3.4*u,4.5*u,1.6*u);ctx.fill();
+  /* 三尖赤金王冠：先出三个尖，再压住一圈冠带 */
+  ctx.fillStyle=KG.gold;
+  ctx.beginPath();
+  ctx.moveTo(-11.2*u,-81.2*u);ctx.lineTo(-8*u,-85.4*u);ctx.lineTo(-4.6*u,-81.4*u);
+  ctx.lineTo(0,-86.2*u);ctx.lineTo(4.6*u,-81.4*u);ctx.lineTo(8*u,-85.4*u);ctx.lineTo(11.2*u,-81.2*u);
+  ctx.lineTo(11.2*u,-78.8*u);ctx.lineTo(-11.2*u,-78.8*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle=KG.goldDeep;rrect(ctx,-11.8*u,-80.6*u,23.6*u,4.2*u,1.6*u);ctx.fill();
+  ctx.fillStyle=KG.gold;rrect(ctx,-11.8*u,-80.6*u,23.6*u,2.2*u,1.1*u);ctx.fill();
+  /* 冠心红宝石（和总王同一处）+ 三个尖上的金珠 */
+  ctx.save();ctx.shadowColor=KG.gem;ctx.shadowBlur=9*u*gp;
+  ctx.fillStyle=(Math.sin(t*3)>0)?KG.gem:'#ff6f91';
+  ell(ctx,0,-78.6*u,1.9*u,1.9*u);ctx.restore();
+  ctx.fillStyle='#ffe082';
+  ell(ctx,-8*u,-85.4*u,1*u,1*u);ell(ctx,0,-86.2*u,1.1*u,1.1*u);ell(ctx,8*u,-85.4*u,1*u,1*u);
+  /* 脸 */
+  eyes(ctx,u,R);blush(ctx,u);smile(ctx,u);
+  ctx.restore();
+}
+
+/* 衣服表：lv＝解锁所需篇章（0＝一开始就有）；voice＝点选时念的语音键；
+   数值一律不碰——枪、弹、伤害仍按人物走 curWeaponId() */
+const OUTFITS={
+  camo:  {name:'迷彩服',  lv:0,voice:'char_thin',draw:drawSoldier,sk:HERO},
+  ranger:{name:'山谷游侠',lv:1,voice:'uf_ranger',draw:drawRanger,sk:HERO},
+  rift:  {name:'裂谷星铠',lv:2,voice:'uf_rift', draw:drawRift, sk:HERO},
+  mecha: {name:'星核机甲',lv:3,voice:'uf_mecha',draw:drawMecha,sk:HERO},
+  king:  {name:'末日王铠',lv:4,voice:'uf_king',  draw:drawKing,  sk:HERO}
+};
+
+/* ---------------- 画布 ---------------- */
+const W=1370,H=920;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+cv.width=W;cv.height=H;
+function fit(){const r=Math.min(innerWidth/W,innerHeight/H);
+  cv.style.width=(W*r)+'px';cv.style.height=(H*r)+'px';}
+addEventListener('resize',fit);fit();
+
+/* ---------------- 声音（试玩够用就行：蜂鸣器） ---------------- */
+let AC=null;
+function beep(f,d,type,vol){
+  try{
+    if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type||'square';o.frequency.value=f;
+    g.gain.value=vol===undefined?0.06:vol;
+    o.connect(g);g.connect(AC.destination);
+    const t0=AC.currentTime;g.gain.setValueAtTime(g.gain.value,t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+d);
+    o.start(t0);o.stop(t0+d+0.02);
+  }catch(e){}
+}
+const SFX={
+  warn:()=>beep(520,0.12,'square',0.05),
+  hit:()=>{beep(150,0.28,'sawtooth',0.12);setTimeout(()=>beep(110,0.24,'sawtooth',0.10),60);},
+  coin:()=>{beep(880,0.07,'square',0.05);setTimeout(()=>beep(1180,0.09,'square',0.05),60);},
+  key:()=>{beep(700,0.09,'triangle',0.07);setTimeout(()=>beep(1050,0.12,'triangle',0.07),80);},
+  win:()=>{[660,880,1100,1320].forEach((f,i)=>setTimeout(()=>beep(f,0.16,'triangle',0.07),i*110));},
+  tap:()=>beep(760,0.06,'square',0.05)
+};
+
+/* ---------------- 全局状态 ---------------- */
+const SC={mode:'menu',t:0};
+const OUTFIT_KEYS=['camo','ranger','rift','mecha','king'];
+let outfitIdx=0;
+try{const v=parseInt(localStorage.getItem('moday2_outfit')||'0',10);
+  if(v>=0&&v<OUTFIT_KEYS.length)outfitIdx=v;}catch(e){}
+function curOutfit(){return OUTFITS[OUTFIT_KEYS[outfitIdx]]||OUTFITS.camo;}
+function heroDraw(x,y,s,t,fire){const o=curOutfit();o.draw(ctx,x,y,s,o.sk,t,fire);}
+let chosen=null;
+try{chosen=localStorage.getItem('moday2_choice');}catch(e){}
+
+/* ---------------- 通用小工具 ---------------- */
+function txt(s,x,y,size,color,align,weight){
+  ctx.fillStyle=color||'#fff';
+  ctx.font=(weight||'bold')+' '+size+'px "HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign=align||'center';ctx.textBaseline='middle';
+  ctx.fillText(s,x,y);
+}
+function roundBtn(x,y,w,h,label,c1,c2,sub){
+  const g=ctx.createLinearGradient(x,y,x,y+h);
+  g.addColorStop(0,c1);g.addColorStop(1,c2);
+  ctx.fillStyle=g;rrect(ctx,x,y,w,h,Math.min(28,h/2));ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=4;ctx.stroke();
+  txt(label,x+w/2,y+h/2-(sub?14:0),Math.min(34,h*0.42),'#fff');
+  if(sub)txt(sub,x+w/2,y+h-24,20,'rgba(255,255,255,.9)','center','bold');
+}
+function hit(x,y,w,h,px,py){return px>=x&&px<=x+w&&py>=y&&py<=y+h;}
+
+/* 灰盒僵尸（和游戏 1 的方块僵尸同一套比例，只是不上色稿） */
+function blockZombie(x,y,s,t,ph,scaleDark){
+  const u=s/58;
+  const bob=Math.sin(ph||0)*1.4*u;
+  const liftL=Math.max(0,Math.sin(ph||0))*3.4*u,liftR=Math.max(0,-Math.sin(ph||0))*3.4*u;
+  const skin=scaleDark?'#4b6b3a':'#7d9c58',skinD=scaleDark?'#3a5330':'#63804a',cloth=scaleDark?'#333a5c':'#3f4a72';
+  ctx.save();ctx.translate(x,y+bob);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(0,1,16*u,3.6*u,0,0,7);ctx.fill();
+  ctx.fillStyle=cloth;ctx.fillRect(2*u,-18*u,9*u,18*u-liftR);
+  ctx.fillStyle=skinD;ctx.fillRect(1*u,-5*u-liftR,10*u,5*u);
+  ctx.fillStyle=cloth;ctx.fillRect(-11*u,-18*u,9*u,18*u-liftL);
+  ctx.fillStyle=skinD;ctx.fillRect(-12*u,-5*u-liftL,10*u,5*u);
+  const sw=Math.sin(ph||0)*1.6*u;
+  ctx.fillStyle=skin;ctx.fillRect(-28*u,-28*u-sw,17*u,7.5*u);ctx.fillRect(-30*u,-36*u+sw,19*u,7.5*u);
+  ctx.fillStyle=skinD;ctx.fillRect(-32*u,-29*u-sw,6*u,9*u);ctx.fillRect(-34*u,-37*u+sw,6*u,9*u);
+  ctx.fillStyle=skin;ctx.fillRect(-13*u,-38*u,26*u,21*u);
+  ctx.fillStyle='rgba(0,0,0,.14)';ctx.fillRect(-13*u,-26*u,26*u,9*u);
+  ctx.fillStyle=skin;ctx.fillRect(-12*u,-56*u,24*u,19*u);
+  ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(5*u,-55*u,7*u,18*u);
+  ctx.fillStyle='#22262e';ctx.fillRect(-10*u,-51*u,8*u,7*u);ctx.fillRect(2*u,-51*u,8*u,7*u);
+  ctx.fillStyle='#ff4d4d';ctx.fillRect(-8*u,-49.5*u,5*u,4*u);ctx.fillRect(3.5*u,-49.5*u,5*u,4*u);
+  ctx.fillStyle='#3a2222';ctx.fillRect(-7*u,-44*u,14*u,3.5*u);
+  ctx.restore();
+}
+
+/* ============================================================
+   一、A 方向「末日快跑」：躲僵尸跑酷
+   ============================================================ */
+const A={};
+const A_LANES=5, A_TOP=268, A_LH=118, A_HIT_X=330, A_HIT_R=48, A_RUN_SECONDS=58;
+function aLaneY(i){return A_TOP+i*A_LH+A_LH/2;}
+// 角色现在「看起来」在哪条道上：碰撞按这个判，免得人还没滑过去就被撞
+function aLaneVis(){
+  return Math.max(0,Math.min(A_LANES-1,Math.round((A.py-A_TOP-A_LH/2)/A_LH)));
+}
+function initA(){
+  A.t=0;A.dist=0;A.coins=0;A.hearts=3;A.lane=2;A.py=aLaneY(2);
+  A.obs=[];A.cns=[];A.spawn=1.5;A.cspawn=2.4;A.horde=0;A.shake=0;
+  A.state='run';A.endT=0;A.hits=0;A.grazed=0;A.warnLanes={};
+}
+function A_startWarn(lane){
+  A.warnLanes[lane]=0.5;SFX.warn();
+  // 这条道要出障碍了，前面的金币收掉：别把孩子钓到危险道上
+  for(let i=A.cns.length-1;i>=0;i--){const c=A.cns[i];if(c.lane===lane&&c.x>A_HIT_X+52)A.cns.splice(i,1);}
+}
+function A_spawnObs(){
+  // 安全路预算：同一时间最多 2 条路有障碍（永远留 ≥3 条干净路）
+  const busy=new Set();
+  for(const o of A.obs)if(o.x>200)busy.add(o.lane);
+  if(busy.size>=2)return false;
+  let lane=Math.floor(Math.random()*A_LANES);
+  let guard=0;
+  while(busy.has(lane)&&guard++<20)lane=Math.floor(Math.random()*A_LANES);
+  if(busy.has(lane))return false;
+  const kinds=['pit','rock','hand'];
+  A.obs.push({lane,x:W+90,warn:0.5,kind:kinds[Math.floor(Math.random()*3)],hit:false});
+  A_startWarn(lane);
+  return true;
+}
+function A_spawnCoin(){
+  // 金币只刷在「干净」的车道：不引孩子往红闪的路上跑
+  const danger=new Set();
+  for(const o of A.obs)if(o.x>200)danger.add(o.lane);
+  for(const k in A.warnLanes)danger.add(+k);
+  const free=[];
+  for(let i=0;i<A_LANES;i++)if(!danger.has(i))free.push(i);
+  if(!free.length)return;
+  const lane=free[Math.floor(Math.random()*free.length)];
+  A.cns.push({lane,x:W+60,y:aLaneY(lane)-42,got:false,spin:Math.random()*6});
+}
+function updateA(dt){
+  A.t+=dt;
+  const spd=520+Math.min(360,A.t*7);
+  if(A.state==='run'){
+    A.dist+=spd*dt/12;
+    A.spawn-=dt;
+    if(A.spawn<=0){A.spawn=0.95+Math.random()*0.5;A_spawnObs();}
+    A.cspawn-=dt;
+    if(A.cspawn<=0){A.cspawn=1.6+Math.random()*1.2;A_spawnCoin();}
+  }
+  for(const k in A.warnLanes){A.warnLanes[k]-=dt;if(A.warnLanes[k]<=0)delete A.warnLanes[k];}
+  // 先算本帧要画在哪条道，再判碰撞：判定用的就是这一帧看到的位置
+  // 26 而不是 16：换道要跟手，滑得慢会「人还在旧道就被算撞」
+  A.py+=(aLaneY(A.lane)-A.py)*Math.min(1,dt*26);
+  // 障碍
+  for(let i=A.obs.length-1;i>=0;i--){
+    const o=A.obs[i];
+    if(o.warn>0){o.warn-=dt;continue;}
+    o.x-=spd*dt;
+    if(A.state==='run'&&!o.hit&&Math.abs(o.x-A_HIT_X)<A_HIT_R&&o.lane===aLaneVis()){
+      o.hit=true;A.hitFlinch();
+      A.obs.splice(i,1);continue;
+    }
+    if(o.x<-120)A.obs.splice(i,1);
+  }
+  // 金币
+  for(let i=A.cns.length-1;i>=0;i--){
+    const c=A.cns[i];c.x-=spd*dt;c.spin+=dt*4;
+    if(A.state==='run'&&!c.got&&Math.abs(c.x-A_HIT_X)<52&&c.lane===aLaneVis()){c.got=true;A.coins++;SFX.coin();
+      A.cns.splice(i,1);continue;
+    }
+    if(c.x<-60)A.cns.splice(i,1);
+  }
+  A.shake=Math.max(0,A.shake-dt*40);
+  if(A.state==='run'&&(A.t>=A_RUN_SECONDS||A.hearts<=0)){
+    A.state=A.hearts<=0?'lose':'win';A.endT=0;
+    if(A.hearts>0)SFX.win();
+  }
+  if(A.state!=='run')A.endT+=dt;
+}
+A.hitFlinch=function(){
+  A.hearts--;A.hits++;A.horde+=26;A.shake=1;SFX.hit();
+};
+function drawA(){
+  ctx.save();
+  if(A.shake>0){ctx.translate((Math.random()-0.5)*14*A.shake,(Math.random()-0.5)*14*A.shake);}
+  // 背景：夜路
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#12203a');bg.addColorStop(0.55,'#182b46');bg.addColorStop(1,'#0e1626');
+  ctx.fillStyle=bg;ctx.fillRect(-30,-30,W+60,H+60);
+  // 远处僵尸群（追兵）：只在左侧一条窄带里露脸，越躲越安全
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,A_TOP-30,132,H-A_TOP+30);ctx.clip();
+  ctx.fillStyle='rgba(90,10,10,.30)';ctx.fillRect(0,A_TOP-30,132,H-A_TOP+30);
+  for(let i=0;i<5;i++){
+    const hx=34+Math.min(40,A.horde*0.35),hy=aLaneY(i)+14;
+    blockZombie(hx,hy,86,A.t+i,A.t*5+i*1.7,true);
+  }
+  ctx.restore();
+  // 跑道
+  for(let i=0;i<A_LANES;i++){
+    const y=A_TOP+i*A_LH;
+    ctx.fillStyle=i%2?'#22334d':'#1e2d45';
+    ctx.fillRect(130,y,W-150,A_LH-6);
+  }
+  // 跑道分隔虚线（滚动，表示在往前跑）
+  const off=(A.t*520)%80;
+  ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=4;
+  for(let i=1;i<A_LANES;i++){
+    const y=A_TOP+i*A_LH-3;
+    ctx.setLineDash([44,36]);ctx.lineDashOffset=-off;
+    ctx.beginPath();ctx.moveTo(140,y);ctx.lineTo(W-30,y);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // 警戒灯：这条路上有东西正在过来，整条路红闪 + 大感叹号
+  const danger={};
+  for(const k in A.warnLanes)danger[k]=1;
+  for(const o of A.obs)if(o.x>A_HIT_X-A_HIT_R-10&&o.x<W+160)danger[o.lane]=1;
+  for(const k in danger){
+    const lane=+k,y=A_TOP+lane*A_LH,p=Math.abs(Math.sin(A.t*22));
+    ctx.save();ctx.globalAlpha=0.18+0.42*p;ctx.fillStyle='#ff3b30';
+    ctx.fillRect(130,y,W-150,A_LH-6);ctx.restore();
+    txt('!',300,y+A_LH/2-8,64*p+26,'#fff','center','bold');
+  }
+  // 障碍
+  for(const o of A.obs){
+    const y=aLaneY(o.lane)-A_LH/2+8;
+    ctx.save();ctx.globalAlpha=o.warn>0?0.45+0.4*Math.abs(Math.sin(A.t*20)):1;
+    if(o.kind==='pit'){
+      ctx.fillStyle='#05080e';rrect(ctx,o.x-46,y+16,92,A_LH-34,10);ctx.fill();
+      ctx.strokeStyle='#ff8a65';ctx.lineWidth=4;ctx.stroke();
+    }else if(o.kind==='rock'){
+      ctx.fillStyle='#5c6b80';rrect(ctx,o.x-44,y+10,88,A_LH-26,8);ctx.fill();
+      ctx.fillStyle='#7b8ca3';rrect(ctx,o.x-34,y+20,40,A_LH-44,6);ctx.fill();
+    }else{
+      ctx.fillStyle='#7d9c58';
+      ctx.fillRect(o.x-20,y+50,40,A_LH-40);
+      ctx.fillStyle='#63804a';ctx.fillRect(o.x-26,y+44,52,16);
+      ctx.fillStyle='#ff4d4d';ctx.fillRect(o.x-12,y+56,8,7);ctx.fillRect(o.x+4,y+56,8,7);
+    }
+    ctx.restore();
+  }
+  // 金币
+  for(const c of A.cns){
+    star(ctx,c.x,c.y,17+Math.sin(c.spin)*2,'#ffd54f',c.spin*0.4);
+    ctx.strokeStyle='#ffab00';ctx.lineWidth=3;ctx.beginPath();ctx.arc(c.x,c.y,22,0,7);ctx.stroke();
+  }
+  // 主角（原样用游戏 1 的画法 + 当前衣服）
+  heroDraw(330,A.py+34,118,A.t,0);
+  // 头顶光环，方便小手指认自己
+  ctx.save();ctx.globalAlpha=.55;ctx.strokeStyle='#7cf7a0';ctx.lineWidth=4;
+  ctx.beginPath();ctx.ellipse(330,A.py+40,46,15,0,0,7);ctx.stroke();ctx.restore();
+  ctx.restore();
+  // HUD
+  drawHearts(A.hearts,40,60);
+  txt('跑了 '+Math.floor(A.dist)+' 米',250,60,40,'#fff','left');
+  txt('⭐ '+A.coins,250,112,34,'#ffd54f','left');
+  txt('僵尸在后面追 ↑ 拖手指换路',40,150,24,'rgba(255,255,255,.55)','left','normal');
+  // 跑到哪儿了：孩子要知道还剩多久
+  const prog=Math.max(0,Math.min(1,A.t/A_RUN_SECONDS));
+  rrect(ctx,250,168,Math.min(620,W-420),16,8);ctx.fillStyle='rgba(255,255,255,.14)';ctx.fill();
+  rrect(ctx,250,168,Math.max(16,Math.min(620,W-420)*prog),16,8);ctx.fillStyle='#7cf7a0';ctx.fill();
+  txt(prog>=1?'到啦！':'还有 '+Math.ceil((1-prog)*A_RUN_SECONDS)+' 秒',250+Math.min(620,W-420)+16,176,22,'rgba(255,255,255,.6)','left','normal');
+  if(A.state!=='run')drawEndPanel(A.state==='win','末日快跑',A.hits,A.coins);
+  drawTopBtns();
+}
+function drawHearts(n,x,y){
+  for(let i=0;i<3;i++){
+    const on=i<n;
+    ctx.save();ctx.translate(x+i*56,y);ctx.fillStyle=on?'#ff5252':'rgba(255,255,255,.16)';
+    ctx.beginPath();
+    ctx.moveTo(0,10);ctx.bezierCurveTo(-24,-12,-14,-26,0,-14);
+    ctx.bezierCurveTo(14,-26,24,-12,0,10);ctx.fill();ctx.restore();
+  }
+}
+
+/* ============================================================
+   二、B 方向「末日迷宫」：拖手指引路、躲僵尸手电
+   ============================================================ */
+const MAP=[
+  "###############",
+  "#S....#....k..#",
+  "#.###.#.###.#.#",
+  "#.#k#...#...#.#",
+  "#.#.#####.#.#.#",
+  "#...#.....#...#",
+  "#.###.#####.#.#",
+  "#.....#..k..#E#",
+  "###############"
+];
+const B={};
+const B_CS=88,B_OX=(W-15*B_CS)/2,B_OY=(H-9*B_CS)/2+26;
+const B_CONE_LEN=270,B_CONE_HALF=0.62;   // 手电判定和绘制共用，别各写一份
+function bx(c){return B_OX+(c+0.5)*B_CS;}
+function by(r){return B_OY+(r+0.5)*B_CS;}
+function isWall(c,r){
+  if(r<0||r>=MAP.length||c<0||c>=MAP[0].length)return true;
+  return MAP[r][c]==='#';
+}
+function initB(){
+  B.t=0;B.hearts=3;B.state='run';B.endT=0;B.keys=0;B.hits=0;
+  B.px=bx(1);B.py=by(1);B.target={x:bx(1),y:by(1)};B.moving=false;
+  B.hide=0;B.inv=0;B.hideCool=0;B.zombies=[];B.alertT=0;B.alertZ=null;
+  B.needMore=0;B.alertCool=0;B.exitHint=0;B.tapBlock=0;
+  const spots=[
+    {a:{c:5,r:3},b:{c:7,r:3},sp:62},
+    {a:{c:7,r:1},b:{c:7,r:3},sp:56},
+    {a:{c:7,r:7},b:{c:11,r:7},sp:66},
+    {a:{c:5,r:5},b:{c:9,r:5},sp:50}
+  ];
+  for(const s of spots){
+    B.zombies.push({x:bx(s.a.c),y:by(s.a.r),a:s.a,b:s.b,sp:s.sp,p:0,dir:1,
+      face:0,alert:0,cool:0});
+  }
+  B.cells=[];
+  for(let r=0;r<MAP.length;r++)for(let c=0;c<MAP[0].length;c++){
+    const ch=MAP[r][c];
+    if(ch==='k')B.cells.push({c,r,kind:'key',got:false});
+    if(ch==='E')B.cells.push({c,r,kind:'exit'});
+  }
+}
+function B_canStand(x,y){
+  const rc=B_CS*0.42;
+  for(const [dx,dy] of [[-rc,-rc],[rc,-rc],[-rc,rc],[rc,rc]]){
+    const c=Math.floor((x+dx-B_OX)/B_CS),r=Math.floor((y+dy-B_OY)/B_CS);
+    if(isWall(c,r))return false;
+  }
+  return true;
+}
+// 视线是否被墙挡住（僵尸不能隔墙看见焕宸）
+function bLos(x0,y0,x1,y1){
+  const d=Math.hypot(x1-x0,y1-y0),n=Math.max(2,Math.ceil(d/18));
+  for(let i=1;i<n;i++){
+    const t=i/n;
+    const c=Math.floor((x0+(x1-x0)*t-B_OX)/B_CS),r=Math.floor((y0+(y1-y0)*t-B_OY)/B_CS);
+    if(isWall(c,r))return false;
+  }
+  return true;
+}
+// 手电光柱长度：撞墙就停
+function bRayLen(x,y,ang,max){
+  for(let d=14;d<max;d+=8){
+    const c=Math.floor((x+Math.cos(ang)*d-B_OX)/B_CS),r=Math.floor((y+Math.sin(ang)*d-B_OY)/B_CS);
+    if(isWall(c,r))return d;
+  }
+  return max;
+}
+function B_moveTo(dt){
+  const spd=430*dt;
+  if(B.hide>0||B.state!=='run')return;
+  const dx=B.target.x-B.px,dy=B.target.y-B.py;
+  const d=Math.hypot(dx,dy);
+  if(d<2)return;
+  // 每轴都按速度截断（不能用 min(nx,dx)：dx 为负时会一帧跳过去，等于穿墙）
+  const sx=Math.sign(dx)*Math.min(Math.abs(dx),spd*Math.abs(dx)/d);
+  const sy=Math.sign(dy)*Math.min(Math.abs(dy),spd*Math.abs(dy)/d);
+  if(B_canStand(B.px+sx,B.py))B.px+=sx;
+  if(B_canStand(B.px,B.py+sy))B.py+=sy;
+}
+function updateB(dt){
+  B.t+=dt;
+  B.hide=Math.max(0,B.hide-dt);
+  B.inv=Math.max(0,B.inv-dt);
+  B.hideCool=Math.max(0,(B.hideCool||0)-dt);
+  B.alertT=Math.max(0,B.alertT-dt);
+  B.alertCool=Math.max(0,(B.alertCool||0)-dt);
+  B_moveTo(dt);
+  // 僵尸巡逻
+  for(const z of B.zombies){
+    z.cool=Math.max(0,(z.cool||0)-dt);
+    const A0={x:bx(z.a.c),y:by(z.a.r)},B0={x:bx(z.b.c),y:by(z.b.r)};
+    const len=Math.hypot(B0.x-A0.x,B0.y-A0.y);
+    if(z.cool<=0){
+      z.p+=z.dir*(z.sp*dt)/Math.max(1,len);
+      if(z.p>1){z.p=1;z.dir=-1;z.cool=0.6;}
+      if(z.p<0){z.p=0;z.dir=1;z.cool=0.6;}
+    }
+    z.x=A0.x+(B0.x-A0.x)*z.p;z.y=A0.y+(B0.y-A0.y)*z.p;
+    z.face=Math.atan2((B0.y-A0.y)*z.dir,(B0.x-A0.x)*z.dir);
+    // 视野判定
+    // 蹲下 = 真的躲起来：警戒必须跟着退，否则「看见红光再蹲」必死
+    if(B.hide>0){z.alert=Math.max(0,(z.alert||0)-dt*1.6);if(z===B.alertZ)B.alertZ=null;continue;}
+    if(B.state!=='run'||B.inv>0)continue;
+    const ddx=B.px-z.x,ddy=(B.py-24)-z.y,d=Math.hypot(ddx,ddy);
+    const ang=Math.atan2(ddy,ddx);
+    let da=Math.abs(((ang-z.face+Math.PI*3)%(Math.PI*2))-Math.PI);
+    // 判定半径 = 画出来的光柱长度（同一个数，看见的边就是判定的边）
+    const coneLen=Math.min(B_CONE_LEN,bRayLen(z.x,z.y,z.face,B_CONE_LEN));
+    const inCone=d<=coneLen&&da<B_CONE_HALF&&bLos(z.x,z.y,B.px,B.py-24);
+    if(inCone){
+      const was=z.alert||0;
+      if(was<=0&&(B.alertCool||0)<=0){SFX.warn();B.alertCool=1.2;}   // 被发现的第一下就有声音预警
+      // 0.9 秒才真的抓到：6 岁孩子有反应时间
+      z.alert=Math.min(0.9,was+dt);
+      B.alertZ=z;
+      if(z.alert>=0.9){
+        z.alert=0;B_caught();
+      }
+    }else{
+      z.alert=Math.max(0,(z.alert||0)-dt*1.6);
+    }
+  }
+  // 捡钥匙 / 到出口
+  for(const cell of B.cells){
+    if(cell.kind==='key'&&!cell.got){
+      if(Math.hypot(B.px-bx(cell.c),B.py-by(cell.r))<46){
+        cell.got=true;B.keys++;SFX.key();
+      }
+    }
+    if(cell.kind==='exit'&&B.state==='run'&&Math.hypot(B.px-bx(cell.c),B.py-by(cell.r))<44){
+      if(B.keys>=3){B.state='win';SFX.win();}
+      else B.needMore=1.2;
+    }
+  }
+  B.needMore=Math.max(0,(B.needMore||0)-dt);
+  B.exitHint=Math.max(0,(B.exitHint||0)-dt);
+  B.tapBlock=Math.max(0,(B.tapBlock||0)-dt);
+  if(B.hearts<=0)B.state='lose';
+  if(B.state!=='run')B.endT+=dt;
+}
+function B_caught(){
+  B.hearts--;B.hits++;B.inv=1.6;SFX.hit();
+  B.px=bx(1);B.py=by(1);B.target={x:bx(1),y:by(1)};B.hide=0;
+  for(const z of B.zombies)z.alert=0;
+}
+function drawB(){
+  // 底
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0f1a2e');bg.addColorStop(1,'#0b1322');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // 地板 / 墙（强对比：墙=近黑，路=亮板，6 岁一眼能分清）
+  for(let r=0;r<MAP.length;r++)for(let c=0;c<MAP[0].length;c++){
+    const x=B_OX+c*B_CS,y=B_OY+r*B_CS;
+    if(MAP[r][c]==='#'){
+      ctx.fillStyle='#16233b';ctx.fillRect(x,y,B_CS,B_CS);
+      ctx.fillStyle='#22324f';ctx.fillRect(x+4,y+4,B_CS-8,9);
+      ctx.fillStyle='#0d1728';ctx.fillRect(x+4,y+B_CS-13,B_CS-8,9);
+    }else{
+      ctx.fillStyle='#3f5574';ctx.fillRect(x,y,B_CS,B_CS);
+      ctx.fillStyle='#374b68';ctx.fillRect(x+5,y+5,B_CS-10,B_CS-10);
+      ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=2;
+      ctx.strokeRect(x+3,y+3,B_CS-6,B_CS-6);
+    }
+  }
+  // 出口
+  for(const cell of B.cells){
+    if(cell.kind==='exit'){
+      const x=B_OX+cell.c*B_CS,y=B_OY+cell.r*B_CS;
+      const open=B.keys>=3;
+      roundBtn(x+8,y+8,B_CS-16,B_CS-16,open?'出口':'锁',open?'#43a047':'#546e7a',open?'#2e7d32':'#37474f');
+      if(open){
+        ctx.save();ctx.globalAlpha=.35+0.3*Math.sin(B.t*5);ctx.strokeStyle='#7cf7a0';ctx.lineWidth=5;
+        ctx.strokeRect(x+3,y+3,B_CS-6,B_CS-6);ctx.restore();
+      }
+    }
+    if(cell.kind==='key'&&!cell.got){
+      star(ctx,bx(cell.c),by(cell.r),20+Math.sin(B.t*5)*2,'#ffd54f',B.t*1.2);
+      ctx.save();ctx.globalAlpha=.35+0.25*Math.sin(B.t*5);ctx.strokeStyle='#ffd54f';ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(bx(cell.c),by(cell.r),34,0,7);ctx.stroke();ctx.restore();
+    }
+  }
+  // 僵尸手电（先画光柱，再把墙盖回去 → 光不会穿墙）
+  for(const z of B.zombies){
+    const alerted=(z.alert||0)>0;
+    const half=B_CONE_HALF,len=Math.min(B_CONE_LEN,bRayLen(z.x,z.y,z.face,B_CONE_LEN));
+    ctx.save();
+    const g=ctx.createRadialGradient(z.x,z.y,10,z.x,z.y,len);
+    g.addColorStop(0,alerted?'rgba(255,60,60,.55)':'rgba(255,240,180,.34)');
+    g.addColorStop(1,alerted?'rgba(255,60,60,0)':'rgba(255,240,180,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(z.x,z.y);
+    ctx.arc(z.x,z.y,len,z.face-half,z.face+half);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=alerted?'rgba(255,80,80,.6)':'rgba(255,240,180,.4)';
+    ctx.lineWidth=3;ctx.stroke();   // 光柱边界画出来，看见的边就是判定的边
+    ctx.restore();
+  }
+  // 把墙盖回光柱上面
+  for(let r=0;r<MAP.length;r++)for(let c=0;c<MAP[0].length;c++){
+    if(MAP[r][c]!=='#')continue;
+    const x=B_OX+c*B_CS,y=B_OY+r*B_CS;
+    ctx.fillStyle='#16233b';ctx.fillRect(x,y,B_CS,B_CS);
+    ctx.fillStyle='#22324f';ctx.fillRect(x+4,y+4,B_CS-8,9);
+    ctx.fillStyle='#0d1728';ctx.fillRect(x+4,y+B_CS-13,B_CS-8,9);
+  }
+  // 僵尸本体 + 告警
+  for(let zi=0;zi<B.zombies.length;zi++){
+    const z=B.zombies[zi];
+    const alerted=(z.alert||0)>0;
+    z.t=B.t*3+zi;   // 每帧都走，否则僵尸是滑行不是走路
+    blockZombie(z.x,z.y+30,86,B.t,z.t,false);
+    if(alerted){
+      ctx.save();ctx.globalAlpha=.55+0.45*Math.abs(Math.sin(B.t*20));
+      ctx.strokeStyle='#ff3b30';ctx.lineWidth=6;
+      ctx.beginPath();ctx.arc(z.x,z.y,60,0,7);ctx.stroke();ctx.restore();
+      txt('!',z.x,z.y-84,56,'#fff');
+    }
+  }
+  // 主角
+  const sc=B.hide>0?72:96;
+  ctx.save();
+  if(B.inv>0&&Math.floor(B.t*10)%2===0)ctx.globalAlpha=.45;
+  heroDraw(B.px,B.py+30,sc,B.t,0);
+  ctx.restore();
+  // 藏在哪儿：脚下一圈
+  ctx.save();ctx.globalAlpha=.5;ctx.strokeStyle=B.hide>0?'#4fc3f7':'#7cf7a0';ctx.lineWidth=4;
+  ctx.beginPath();ctx.ellipse(B.px,B.py+34,38,13,0,0,7);ctx.stroke();ctx.restore();
+  if(B.hide>0)txt('躲！',B.px,B.py-92,30,'#4fc3f7');
+  // HUD
+  drawHearts(B.hearts,40,54);
+  txt('🔑 '+B.keys+' / 3',250,54,38,'#ffd54f','left');
+  txt('拖手指引路 · 点一下蹲下躲',W/2,58,28,'rgba(255,255,255,.5)','center','normal');
+  if(B.exitHint>0)txt('先走近出口再点它',W/2,B_OY-66,30,'#7cf7a0');
+  else if(B.needMore>0&&B.keys<3)txt('钥匙还没凑齐！还差 '+(3-B.keys)+' 把',W/2,B_OY-66,30,'#ffd54f');
+  if(B.state!=='run')drawEndPanel(B.state==='win','末日迷宫',B.hits,B.keys);
+  drawTopBtns();
+}
+
+/* ============================================================
+   三、结束面板 & 顶部按钮
+   ============================================================ */
+function drawEndPanel(win,name,hits,extra){
+  ctx.save();ctx.fillStyle='rgba(6,10,20,.82)';ctx.fillRect(0,0,W,H);
+  txt(win?'通关啦！':'再试一次！',W/2,240,84,win?'#7cf7a0':'#ffab40');
+  txt(name,W/2,320,36,'rgba(255,255,255,.75)','center','normal');
+  if(hits!==undefined)txt('被撞/被抓 '+hits+' 次',W/2,370,28,'rgba(255,255,255,.6)','center','normal');
+  roundBtn(W/2-420,470,380,110,'再玩一次','#29b6f6','#0288d1');
+  roundBtn(W/2+40,470,380,110,'我就要这个！','#66bb6a','#2e7d32');
+  txt('点右边告诉爸爸：我喜欢这个玩法',W/2,640,26,'rgba(255,255,255,.55)','center','normal');
+  txt('点左边再玩一遍试试',W/2,676,26,'rgba(255,255,255,.45)','center','normal');
+  ctx.restore();
+}
+const BTN_BACK={x:W-200,y:22,w:170,h:64};
+const BTN_CLOTH={x:W-390,y:22,w:170,h:64};
+function drawTopBtns(){
+  roundBtn(BTN_BACK.x,BTN_BACK.y,BTN_BACK.w,BTN_BACK.h,'← 返回','#455a64','#263238');
+  roundBtn(BTN_CLOTH.x,BTN_CLOTH.y,BTN_CLOTH.w,BTN_CLOTH.h,'换衣服','#7e57c2','#4527a0');
+}
+
+/* ============================================================
+   四、选择首页（给焕宸挑）
+   ============================================================ */
+const CARD_A={x:150,y:206,w:510,h:566};
+const CARD_B={x:710,y:206,w:510,h:566};
+function drawMenu(){
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#0d1a33');bg.addColorStop(1,'#0a1020');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // 星点
+  for(let i=0;i<70;i++){
+    const x=(i*173)%W,y=(i*97)%H;
+    ctx.fillStyle='rgba(255,255,255,'+(0.15+0.5*Math.abs(Math.sin(SC.t*0.7+i)))+')';
+    ctx.fillRect(x,y,2.5,2.5);
+  }
+  txt('第 2 个小游戏 · 玩哪一个？',W/2,96,58,'#fff');
+  txt('两个都能试玩，玩完点「我就要这个！」',W/2,158,26,'rgba(255,255,255,.65)','center','normal');
+  // 两张卡
+  drawCard(CARD_A,'A','末日快跑','僵尸在后面追！上下拖动换路，躲坑躲石头，捡金币加分。',previewA,'#43a047','#1b5e20');
+  drawCard(CARD_B,'B','末日迷宫','拖手指带焕宸走迷宫，捡 3 把钥匙开出口，别被僵尸手电照到。',previewB,'#42a5f5','#0d47a1');
+  if(chosen){
+    txt('上次你选的是：'+(chosen==='A'?'末日快跑':'末日迷宫'),W/2,H-56,30,'#ffd54f');
+  }else{
+    txt('点一张卡片就能玩',W/2,H-56,28,'rgba(255,255,255,.55)','center','normal');
+  }
+  txt('（试玩稿：只有方块没有美工，就是先试试好不好玩）',W/2,H-16,20,'rgba(255,255,255,.35)','center','normal');
+}
+function drawCard(C,letter,title,desc,preview,c1,c2){
+  ctx.save();
+  ctx.fillStyle='rgba(20,32,54,.9)';rrect(ctx,C.x,C.y,C.w,C.h,26);ctx.fill();
+  ctx.strokeStyle=c1;ctx.lineWidth=5;ctx.stroke();
+  // 预览窗口
+  const px=C.x+18,py=C.y+18,pw=C.w-36,ph=246;
+  ctx.save();rrect(ctx,px,py,pw,ph,18);ctx.clip();
+  try{preview(px,py,pw,ph);}catch(e){
+    ctx.fillStyle='rgba(120,0,0,.8)';ctx.fillRect(px,py,pw,ph);
+    ctx.fillStyle='#fff';ctx.font='bold 18px monospace';ctx.textAlign='left';ctx.textBaseline='top';
+    ctx.fillText('ERR: '+e.message,px+8,py+8);
+    window.__cardErr=window.__cardErr||e.message;
+  }
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,.15)';ctx.lineWidth=3;
+  rrect(ctx,px,py,pw,ph,18);ctx.stroke();
+  // 字母 + 标题
+  ctx.fillStyle=c1;rrect(ctx,C.x+18,C.y+282,58,58,14);ctx.fill();
+  txt(letter,C.x+47,C.y+312,34,'#fff');
+  txt(title,C.x+92,C.y+310,42,'#fff','left');
+  // 描述（最多 3 行）
+  ctx.font='normal 23px "HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
+  ctx.fillStyle='rgba(255,255,255,.78)';ctx.textAlign='left';ctx.textBaseline='top';
+  const maxW=pw-10;
+  let line='',ly=C.y+368,lines=0;
+  for(const ch of desc.split('')){
+    if(ctx.measureText(line+ch).width>maxW){if(lines>=2)break;ctx.fillText(line,px,ly);line=ch;ly+=33;lines++;}
+    else line+=ch;
+  }
+  if(line&&lines<3)ctx.fillText(line,px,ly);
+  // 按钮
+  roundBtn(C.x+C.w/2-155,C.y+C.h-92,310,72,'点我试玩',c1,c2);
+  ctx.restore();
+}
+/* 卡片里的动态小预览：A */
+function previewA(px,py,pw,ph){
+  ctx.fillStyle='#16233a';ctx.fillRect(px,py,pw,ph);
+  const lanes=4,lh=ph/lanes;
+  for(let i=0;i<lanes;i++){
+    ctx.fillStyle=i%2?'#1d2c46':'#1a2740';ctx.fillRect(px,py+i*lh,pw,lh-2);
+  }
+  const off=(SC.t*90)%50;
+  ctx.strokeStyle='rgba(255,255,255,.13)';ctx.lineWidth=3;ctx.setLineDash([24,20]);
+  for(let i=1;i<lanes;i++){
+    ctx.lineDashOffset=-off;ctx.beginPath();
+    ctx.moveTo(px,py+i*lh-1);ctx.lineTo(px+pw,py+i*lh-1);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // 障碍逼近
+  for(let i=0;i<3;i++){
+    const x=px+pw-((SC.t*90+i*150)%(pw+60))+40;
+    const lane=(i+1)%lanes;
+    ctx.fillStyle=i===1?'#ff3b30':'#5c6b80';
+    ctx.globalAlpha=0.35+0.35*Math.abs(Math.sin(SC.t*10+i));
+    rrect(ctx,x-18,py+lane*lh+10,36,lh-24,6);ctx.fill();ctx.globalAlpha=1;
+  }
+  const laneY=py+lh*2+lh/2+18;
+  heroDraw(px+88,laneY,96,SC.t,0);
+}
+/* 卡片里的动态小预览：B */
+function previewB(px,py,pw,ph){
+  ctx.fillStyle='#16233a';ctx.fillRect(px,py,pw,ph);
+  const cs=26,cols=Math.floor(pw/cs),rows=Math.floor(ph/cs);
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    if((r===0||c===0||r===rows-1||c===cols-1)||((r*7+c*3)%11<2)){
+      ctx.fillStyle='#2b3b56';ctx.fillRect(px+c*cs,py+r*cs,cs-2,cs-2);
+    }else{
+      ctx.fillStyle='#182338';ctx.fillRect(px+c*cs,py+r*cs,cs-2,cs-2);
+    }
+  }
+  // 巡逻僵尸 + 手电
+  const zx=px+pw-70,zy=py+ph-60,ang=Math.PI+Math.sin(SC.t*1.2)*0.9;
+  const g=ctx.createRadialGradient(zx,zy,6,zx,zy,120);
+  g.addColorStop(0,'rgba(255,240,180,.4)');g.addColorStop(1,'rgba(255,240,180,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(zx,zy);
+  ctx.arc(zx,zy,120,ang-0.6,ang+0.6);ctx.closePath();ctx.fill();
+  blockZombie(zx,zy,54,SC.t,SC.t*3,false);
+  // 主角沿折线走
+  const t=(SC.t*0.35)%1;
+  const pts=[[px+46,py+ph-46],[px+46,py+46],[px+pw*0.45,py+46],[px+pw*0.45,py+ph-46],[px+pw*0.7,py+ph-46]];
+  const seg=Math.min(pts.length-2,Math.floor(t*(pts.length-1)));
+  const lt=t*(pts.length-1)-seg;
+  const hx=pts[seg][0]+(pts[seg+1][0]-pts[seg][0])*lt;
+  const hy=pts[seg][1]+(pts[seg+1][1]-pts[seg][1])*lt;
+  star(ctx,px+pw*0.7,py+ph-46,9,'#ffd54f',SC.t);
+  heroDraw(hx,hy+14,58,SC.t,0);
+}
+
+/* ============================================================
+   五、输入
+   ============================================================ */
+// 一根手指一套手势：只认按下去的那根，第二根手指完全忽略
+let pointerDown=false,downX=0,downY=0,downT=0,moved=0,activePid=null;
+let gestureMode='menu',gestureUI=false;   // 手势起点在哪个屏、有没有按在按钮/卡片上
+function toPix(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height};
+}
+cv.addEventListener('pointerdown',e=>{
+  if(pointerDown)return;
+  activePid=e.pointerId;
+  cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);
+  const p=toPix(e);
+  pointerDown=true;downX=p.x;downY=p.y;downT=performance.now();moved=0;
+  gestureMode=SC.mode;gestureUI=false;
+  gestureUI=handleDown(p)===true;
+});
+cv.addEventListener('pointermove',e=>{
+  if(!pointerDown||e.pointerId!==activePid)return;
+  if(gestureUI)return;                 // 从按钮上开始的手势，不喂给游戏
+  const p=toPix(e);
+  if(Math.hypot(p.x-downX,p.y-downY)>40)moved=1;   // 40px：孩子手抖不算拖动
+  handleMove(p);
+});
+cv.addEventListener('pointerup',e=>{
+  if(!pointerDown||e.pointerId!==activePid)return;
+  const p=toPix(e);pointerDown=false;activePid=null;
+  // 只有「在游戏里按下、没按到 UI、没拖动」的抬手才算点一下蹲下
+  const quick=(performance.now()-downT)<800&&moved===0&&!gestureUI
+    &&gestureMode==='B'&&SC.mode==='B';
+  handleUp(p,quick);
+});
+function abortGesture(){
+  pointerDown=false;activePid=null;
+  if(SC.mode==='B'&&B.target){B.target={x:B.px,y:B.py};}  // 别让角色顺着旧目标一直走
+}
+cv.addEventListener('pointercancel',e=>{
+  // 只有「手指还按着」才算异常中断：正常抬手后浏览器也会补发 cancel/lostcapture
+  if(!pointerDown||activePid===null||e.pointerId!==activePid)return;
+  abortGesture();
+});
+cv.addEventListener('lostpointercapture',e=>{
+  if(!pointerDown||activePid===null||e.pointerId!==activePid)return;
+  abortGesture();
+});
+addEventListener('blur',abortGesture);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)abortGesture();});
+addEventListener('keydown',e=>{
+  if(SC.mode==='A'&&A.state==='run'){
+    if(e.key==='ArrowUp'||e.key==='w')A.lane=Math.max(0,A.lane-1);
+    if(e.key==='ArrowDown'||e.key==='s')A.lane=Math.min(A_LANES-1,A.lane+1);
+  }
+  if(SC.mode==='B'){/* 键鼠兜底：拖动用鼠标即可 */ }
+});
+function handleDown(p){
+  if(SC.mode==='menu'){
+    if(hit(CARD_A.x,CARD_A.y,CARD_A.w,CARD_A.h,p.x,p.y)){
+      initA();SC.mode='A';SFX.tap();return true;
+    }
+    if(hit(CARD_B.x,CARD_B.y,CARD_B.w,CARD_B.h,p.x,p.y)){
+      initB();SC.mode='B';SFX.tap();return true;
+    }
+    return true;
+  }
+  // 顶部按钮
+  if(hit(BTN_BACK.x,BTN_BACK.y,BTN_BACK.w,BTN_BACK.h,p.x,p.y)){
+    SC.mode='menu';SFX.tap();return true;
+  }
+  if(hit(BTN_CLOTH.x,BTN_CLOTH.y,BTN_CLOTH.w,BTN_CLOTH.h,p.x,p.y)){
+    outfitIdx=(outfitIdx+1)%OUTFIT_KEYS.length;
+    try{localStorage.setItem('moday2_outfit',String(outfitIdx));}catch(e){}
+    beep(620,0.08,'triangle',0.06);
+    return true;
+  }
+  // 结束面板
+  if((SC.mode==='A'&&A.state!=='run')||(SC.mode==='B'&&B.state!=='run')){
+    const again={x:W/2-420,y:470,w:380,h:110},pick={x:W/2+40,y:470,w:380,h:110};
+    if(hit(again.x,again.y,again.w,again.h,p.x,p.y)){
+      if(SC.mode==='A')initA();else initB();SFX.tap();return true;
+    }
+    if(hit(pick.x,pick.y,pick.w,pick.h,p.x,p.y)){
+      const c=SC.mode==='A'?'A':'B';
+      try{localStorage.setItem('moday2_choice',c);}catch(e){}
+      chosen=c;SFX.win();SC.mode='menu';return true;
+    }
+    return true;
+  }
+  if(SC.mode==='A'){
+    if(A.state==='run')A.lane=Math.max(0,Math.min(A_LANES-1,Math.floor((p.y-A_TOP)/A_LH)));
+    return false;
+  }
+  if(SC.mode==='B'){
+    // 按下去先原地停住：点=原地蹲、真拖动了才走（否则想蹲会先冲出去半格）
+    B.target={x:B.px,y:B.py};
+    // 出口画得像按钮，孩子一定会去点它：钥匙够了就直接走过去，不够就提示
+    if(B.state==='run'){
+      for(const cell of B.cells){
+        if(cell.kind!=='exit')continue;
+        const ex=B_OX+cell.c*B_CS,ey=B_OY+cell.r*B_CS;
+        if(hit(ex,ey,B_CS,B_CS,p.x,p.y)){
+          // 看得见出口才直接走过去（直线滑动不会绕墙）；看不见就提示并放弃这次点按
+          // 返回 false（不是 true）→ pointermove 仍可拖动，孩子不用先抬一次手
+          if(B.keys<3){B.needMore=1.2;B.tapBlock=0.9;return false;}
+          if(bLos(B.px,B.py-24,bx(cell.c),by(cell.r))){B.exitHint=0;B.target={x:bx(cell.c),y:by(cell.r)};return true;}
+          B.exitHint=1.2;B.tapBlock=0.9;return false;
+        }
+      }
+    }
+    return false;
+  }
+  return false;
+}
+function handleMove(p){
+  if(SC.mode==='A'&&A.state==='run'){
+    A.lane=Math.max(0,Math.min(A_LANES-1,Math.floor((p.y-A_TOP)/A_LH)));
+  }
+  if(SC.mode==='B'&&B.state==='run'&&moved&&B.hide<=0){
+    B.target={x:p.x,y:p.y};
+  }
+}
+function handleUp(p,quick){
+  if(SC.mode==='B'&&B.state==='run'){
+    if(quick&&B.hide<=0&&B.inv<=0&&(B.hideCool||0)<=0&&(B.tapBlock||0)<=0){
+      B.hide=1.2;B.hideCool=2.6;
+      B.target={x:B.px,y:B.py};   // 蹲下就停在原地，别继续走向触点
+      beep(430,0.1,'sine',0.05);
+    }
+  }
+}
+
+/* ============================================================
+   六、主循环
+   ============================================================ */
+let last=performance.now();
+function frame(now){
+  // Math.max(0,...)：首帧 now-last 可能为负，负 dt 会让预览动画下标变负
+  const dt=Math.max(0,Math.min(0.05,(now-last)/1000));last=now;
+  SC.t+=dt;
+  try{
+    if(SC.mode==='menu'){drawMenu();}
+    else if(SC.mode==='A'){updateA(dt);drawA();}
+    else if(SC.mode==='B'){updateB(dt);drawB();}
+    else if(SC.mode==='Aend'){drawA();}
+    else if(SC.mode==='Bend'){drawB();}
+  }catch(e){
+    if(window.__cardErr===undefined)window.__cardErr=e.message;
+    ctx.fillStyle='rgba(140,0,0,.9)';ctx.fillRect(0,H-90,W,90);
+    ctx.fillStyle='#fff';ctx.font='bold 20px monospace';ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillText('ERR['+SC.mode+']: '+e.message,W*0+20,H-60);
+    ctx.fillText('STACK: '+String(e.stack||'').split('\n').slice(0,2).join(' | ').slice(0,160),20,H-26);
+  }
+  requestAnimationFrame(frame);
+}
+initA();initB();
+// 截图/调试用：#a 直接进 A，#b 直接进 B
+if(location.hash==='#a'){initA();SC.mode='A';}
+else if(location.hash==='#b'){initB();SC.mode='B';}
+requestAnimationFrame(frame);
+</script>
+</body></html>

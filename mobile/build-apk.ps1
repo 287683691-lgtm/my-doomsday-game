@@ -1,4 +1,4 @@
-﻿# 一键出 APK：复制最新游戏 -> www -> cap sync -> gradle 构建
+# 一键出 APK：复制最新游戏 -> www -> cap sync -> gradle 构建
 # 用法：在 mobile/ 目录下执行  powershell -ExecutionPolicy Bypass -File build-apk.ps1
 $ErrorActionPreference = 'Stop'
 $mobile = $PSScriptRoot
@@ -8,8 +8,14 @@ $root = Split-Path -Parent $mobile
 $www = Join-Path $mobile 'www'
 if (-not (Test-Path $www)) { New-Item -ItemType Directory -Path $www | Out-Null }
 
-# 1) 同步最新游戏文件为应用首页
-Copy-Item (Join-Path $root '我的末日-方块人大战方块僵尸.html') (Join-Path $www 'index.html') -Force
+# 1) 同步最新游戏文件：首页＝双游戏合集菜单（App 专用入口），第1作改名保留，第2作整目录带入
+#    菜单源文件＝根目录 我的末日-合集入口-App.html（只有两个按钮，不含浏览器版的9个设计步骤链接）
+Copy-Item (Join-Path $root '我的末日-合集入口-App.html') (Join-Path $www 'index.html') -Force
+Copy-Item (Join-Path $root '我的末日-方块人大战方块僵尸.html') (Join-Path $www '我的末日-方块人大战方块僵尸.html') -Force
+$tankSrc = Join-Path $root '坦克大战'
+$tankDst = Join-Path $www '坦克大战'
+if (Test-Path $tankDst) { Remove-Item $tankDst -Recurse -Force }
+Copy-Item $tankSrc $tankDst -Recurse -Force
 
 # 1.5) 内置语音/音效（voice/*.wav，由 gen-audio.ps1 生成）
 # 必须先删再拷：目标已存在时 Copy-Item -Recurse 会把源目录套成 www\voice\voice\，
